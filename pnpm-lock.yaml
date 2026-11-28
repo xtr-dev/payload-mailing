@@ -14,9 +14,6 @@ importers:
       '@eslint/eslintrc':
         specifier: ^3.3.7
         version: 3.3.7
-      '@payloadcms/db-postgres':
-        specifier: 3.94.2
-        version: 3.94.2(@libsql/client@0.14.0)(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3))
       '@payloadcms/db-sqlite':
         specifier: 3.94.2
         version: 3.94.2(@types/pg@8.20.0)(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3))(pg@8.20.0)
@@ -1686,11 +1683,6 @@ packages:
     resolution: {integrity: sha512-UqGPmo56KDfLlfXFAFIrNflHT8tFxWGEivWg3Zeyp4Uy2NlKN1FGPr6/BxcLGG3+kZ6Wp14g5Uj+n71boqZfiw==}
     cpu: [x64]
     os: [win32]
-
-  '@payloadcms/db-postgres@3.94.2':
-    resolution: {integrity: sha512-cT7U4cZ5PJHGnug8axs496cLW44oE51CmRfaDdBjYOZVStUidYdmhcX7SPwb/B4/QX/nk/KfJRzlowdQZqSSRA==}
-    peerDependencies:
-      payload: 3.94.2
 
   '@payloadcms/db-sqlite@3.94.2':
     resolution: {integrity: sha512-RZvqa9rpcfeNaP8Gbc36kb4+hCEAnRX3NJFWwGcOTRa2vIWGn205cK33Ya4RN8hEJYkrn6vlDmR1FBhmxdZUaw==}
@@ -6767,49 +6759,6 @@ snapshots:
   '@oxc-resolver/binding-win32-x64-msvc@11.24.2':
     optional: true
 
-  '@payloadcms/db-postgres@3.94.2(@libsql/client@0.14.0)(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3))':
-    dependencies:
-      '@payloadcms/drizzle': 3.94.2(@libsql/client@0.14.0)(@types/pg@8.20.0)(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3))(pg@8.20.0)
-      '@types/pg': 8.20.0
-      console-table-printer: 2.12.1
-      drizzle-kit: 0.31.7
-      drizzle-orm: 0.45.2(@libsql/client@0.14.0)(@types/pg@8.20.0)(pg@8.20.0)
-      payload: 3.94.2(graphql@16.15.0)(typescript@5.9.3)
-      pg: 8.20.0
-      prompts: 2.4.2
-      to-snake-case: 1.0.0
-      uuid: 13.0.2
-    transitivePeerDependencies:
-      - '@aws-sdk/client-rds-data'
-      - '@cloudflare/workers-types'
-      - '@electric-sql/pglite'
-      - '@libsql/client'
-      - '@libsql/client-wasm'
-      - '@neondatabase/serverless'
-      - '@op-engineering/op-sqlite'
-      - '@opentelemetry/api'
-      - '@planetscale/database'
-      - '@prisma/client'
-      - '@tidbcloud/serverless'
-      - '@types/better-sqlite3'
-      - '@types/sql.js'
-      - '@upstash/redis'
-      - '@vercel/postgres'
-      - '@xata.io/client'
-      - better-sqlite3
-      - bun-types
-      - expo-sqlite
-      - gel
-      - knex
-      - kysely
-      - mysql2
-      - pg-native
-      - postgres
-      - prisma
-      - sql.js
-      - sqlite3
-      - supports-color
-
   '@payloadcms/db-sqlite@3.94.2(@types/pg@8.20.0)(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3))(pg@8.20.0)':
     dependencies:
       '@libsql/client': 0.14.0
@@ -7365,6 +7314,7 @@ snapshots:
       '@types/node': 22.20.7
       pg-protocol: 1.16.1
       pg-types: 2.2.0
+    optional: true
 
   '@types/react-dom@19.3.0(@types/react@19.3.3)':
     dependencies:
@@ -10254,15 +10204,19 @@ snapshots:
   pg-cloudflare@1.4.1:
     optional: true
 
-  pg-connection-string@2.14.1: {}
+  pg-connection-string@2.14.1:
+    optional: true
 
-  pg-int8@1.0.1: {}
+  pg-int8@1.0.1:
+    optional: true
 
   pg-pool@3.14.0(pg@8.20.0):
     dependencies:
       pg: 8.20.0
+    optional: true
 
-  pg-protocol@1.16.1: {}
+  pg-protocol@1.16.1:
+    optional: true
 
   pg-types@2.2.0:
     dependencies:
@@ -10271,6 +10225,7 @@ snapshots:
       postgres-bytea: 1.0.1
       postgres-date: 1.0.7
       postgres-interval: 1.2.0
+    optional: true
 
   pg@8.20.0:
     dependencies:
@@ -10281,10 +10236,12 @@ snapshots:
       pgpass: 1.0.5
     optionalDependencies:
       pg-cloudflare: 1.4.1
+    optional: true
 
   pgpass@1.0.5:
     dependencies:
       split2: 4.2.0
+    optional: true
 
   picocolors@1.1.1: {}
 
@@ -10356,15 +10313,19 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.4
 
-  postgres-array@2.0.0: {}
+  postgres-array@2.0.0:
+    optional: true
 
-  postgres-bytea@1.0.1: {}
+  postgres-bytea@1.0.1:
+    optional: true
 
-  postgres-date@1.0.7: {}
+  postgres-date@1.0.7:
+    optional: true
 
   postgres-interval@1.2.0:
     dependencies:
       xtend: 4.0.2
+    optional: true
 
   prelude-ls@1.2.1: {}
 

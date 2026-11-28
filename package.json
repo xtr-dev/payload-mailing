@@ -72,7 +72,6 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
-    "@payloadcms/db-postgres": "3.94.2",
     "@payloadcms/db-sqlite": "3.94.2",
     "@payloadcms/eslint-config": "^3.28.0",
     "@payloadcms/next": "3.94.2",
