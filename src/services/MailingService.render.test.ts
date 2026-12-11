@@ -749,6 +749,144 @@ describe('renderTemplateDocument — template variables in link URLs', () => {
   })
 })
 
+describe('renderTemplateDocument — script-capable schemes in link URLs', () => {
+  const linkTemplate = (url: string) =>
+    ({
+      slug: 'share',
+      content: {
+        root: {
+          children: [{ type: 'paragraph', children: [{ type: 'link', children: [{ type: 'text', text: 'Go' }], fields: { linkType: 'custom', url } }] }],
+        },
+      },
+      subject: 's',
+    }) as any
+  const variableLink = linkTemplate(encodeURIComponent('{{link}}'))
+
+  test.each([
+    ['javascript:', 'javascript:alert(1)'],
+    ['mixed case', 'JaVaScRiPt:alert(1)'],
+    ['data:', 'data:text/html,<script>alert(1)</script>'],
+    ['vbscript:', 'vbscript:msgbox(1)'],
+    ['leading whitespace', '  \n javascript:alert(1)'],
+    ['a leading control character', '\u0001javascript:alert(1)'],
+    ['a tab inside the scheme', 'java\tscript:alert(1)'],
+    ['a line break inside the scheme', 'java\r\nscript:alert(1)'],
+  ])('a link variable with %s renders as href="#"', async (_name, link) => {
+    const { html } = await makeService().renderTemplateDocument(variableLink, { link })
+    expect(html).toBe('<p><a href="#">Go</a></p>')
+  })
+
+  test.each(['mustache', 'simple'])('the %s engine refuses a script scheme too', async (templateEngine) => {
+    const { html } = await makeService({ templateEngine }).renderTemplateDocument(variableLink, {
+      link: 'javascript:alert(1)',
+    })
+    expect(html).toBe('<p><a href="#">Go</a></p>')
+  })
+
+  test('a custom templateRenderer gets the same check', async () => {
+    const svc = makeService({
+      templateRenderer: (source: string, variables: Record<string, string>) =>
+        source.replace('{{link}}', variables.link),
+    })
+    const { html } = await svc.renderTemplateDocument(variableLink, { link: 'javascript:alert(1)' })
+    expect(html).toBe('<p><a href="#">Go</a></p>')
+  })
+
+  test('a scheme put together from a typed part and a variable is refused', async () => {
+    const { html } = await makeService().renderTemplateDocument(
+      linkTemplate(encodeURIComponent('{{scheme}}:alert(1)')),
+      { scheme: 'javascript' },
+    )
+    expect(html).toBe('<p><a href="#">Go</a></p>')
+  })
+
+  test('a value inserted with `| raw` is read as the browser reads it, character references decoded', async () => {
+    const { html } = await makeService().renderTemplateDocument(
+      linkTemplate(encodeURIComponent('{{ link | raw }}')),
+      { link: '&#106;avascript&colon;alert(1)' },
+    )
+    expect(html).toBe('<p><a href="#">Go</a></p>')
+  })
+
+  test('only the refused link changes; other links and the link text stay', async () => {
+    const content = {
+      root: {
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              { type: 'link', children: [{ type: 'text', text: 'Bad' }], fields: { newTab: true, url: encodeURIComponent('{{bad}}') } },
+              { type: 'link', children: [{ type: 'text', text: 'Good' }], fields: { url: encodeURIComponent('{{good}}') } },
+            ],
+          },
+        ],
+      },
+    }
+    const { html, text } = await makeService().renderTemplateDocument({ content, subject: 's' } as any, {
+      bad: 'javascript:alert(1)',
+      good: 'https://x.test',
+    })
+    expect(html).toBe(
+      '<p><a href="#" target="_blank" rel="noopener noreferrer">Bad</a><a href="https://x.test">Good</a></p>',
+    )
+    // The text body has no links to follow, only the URL as text.
+    expect(text.trim()).toBe('Bad (javascript:alert(1))Good (https://x.test)')
+  })
+
+  test.each([
+    'https://x.test/a?b=1&c=2',
+    'http://x.test',
+    'mailto:ada@example.com',
+    'tel:+31201234567',
+    '/account/settings',
+    'page.html#top',
+    '?page=2',
+    '#section',
+    '//cdn.x.test/file',
+    'javascript.html',
+    '/redirect?to=javascript:alert(1)',
+  ])('an ordinary link variable is kept: %s', async (link) => {
+    const { html } = await makeService().renderTemplateDocument(variableLink, { link })
+    expect(html).toBe(`<p><a href="${link.replace(/&/g, '&amp;')}">Go</a></p>`)
+  })
+
+  test('strictTemplates makes a script scheme in a link variable a TemplateRenderError', async () => {
+    const svc = makeService({ strictTemplates: true })
+    await expect(svc.renderTemplateDocument(variableLink, { link: 'javascript:alert(1)' })).rejects.toThrow(
+      TemplateRenderError,
+    )
+    await expect(svc.renderTemplateDocument(variableLink, { link: 'javascript:alert(1)' })).rejects.toThrow(
+      /template 'share'.*script-capable scheme/,
+    )
+  })
+
+  test('strictTemplates leaves ordinary link variables alone', async () => {
+    const svc = makeService({ strictTemplates: true })
+    const { html } = await svc.renderTemplateDocument(variableLink, { link: 'tel:+31201234567' })
+    expect(html).toBe('<p><a href="tel:+31201234567">Go</a></p>')
+  })
+
+  test('a script scheme typed in the editor behind a control character renders as href="#"', async () => {
+    const { html } = await makeService().renderTemplateDocument(linkTemplate('\u0001javascript:alert(1)'), {})
+    expect(html).toBe('<p><a href="#">Go</a></p>')
+  })
+
+  test('no link mark is left in the output, with or without a layout', async () => {
+    const svc = makeService({ defaultLayout: 'base', layouts: { base: { html: '<main>{{ content }}</main>' } } })
+    const { html } = await svc.renderTemplateDocument(variableLink, { link: 'https://x.test' })
+    expect(html).toBe('<main><p><a href="https://x.test">Go</a></p></main>')
+  })
+
+  test('a link in the layout is the host\'s own markup and is not touched', async () => {
+    const svc = makeService({
+      defaultLayout: 'base',
+      layouts: { base: { html: '<a href="data:text/plain,hi">x</a>{{ content }}' } },
+    })
+    const { html } = await svc.renderTemplateDocument(variableLink, { link: 'https://x.test' })
+    expect(html).toBe('<a href="data:text/plain,hi">x</a><p><a href="https://x.test">Go</a></p>')
+  })
+})
+
 describe('renderTemplateDocument — perPart() with strictTemplates, the escaped fallback and filters', () => {
   const button = perPart({
     html: '<a href="https://example.com">Log in</a>',

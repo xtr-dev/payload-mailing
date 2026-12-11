@@ -43,6 +43,13 @@ interface SerializedLexicalNode {
 export type InternalLinkResolver = (fields: SerializedLinkFields) => null | string | undefined
 
 export interface RichTextSerializeOptions {
+  /**
+   * HTML only: marks every link so that {@link refuseScriptLinks} can find its
+   * `href` again after a template engine has substituted variables into it.
+   * The caller has to pass the rendered HTML through that function, which also
+   * removes the marks. Defaults to `false`.
+   */
+  markLinks?: boolean
   resolveInternalLink?: InternalLinkResolver
   /**
    * HTML only: which template tags in text nodes are left unescaped for the
@@ -186,6 +193,97 @@ function escapeOutsideTags(input: string, syntax: TemplateTagSyntax, escape: (s:
   return out + escape(input.slice(last))
 }
 
+/** Schemes whose URL runs script, or carries a document that can, when a link to it is followed. */
+const SCRIPT_SCHEMES = new Set(['data', 'javascript', 'vbscript'])
+
+/**
+ * Tells whether a URL has a scheme that can run script: `javascript:`, `data:`
+ * or `vbscript:`.
+ *
+ * The URL is read the way a browser reads an `href`: characters up to and
+ * including the space (U+0000 to U+0020) at its start are skipped, tabs and
+ * line breaks are dropped wherever they are, and the scheme is matched without
+ * regard to case. `\u0001JaVa\tScript:alert(1)` therefore counts as
+ * `javascript:`. Every other URL, including relative ones and ones with a
+ * scheme such as `https:`, `mailto:` or `tel:`, gives `false`.
+ */
+export function hasScriptScheme(url: string): boolean {
+  let start = 0
+  while (start < url.length && url.charCodeAt(start) <= 0x20) {
+    start++
+  }
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url.slice(start).replace(/[\t\n\r]/g, ''))
+  return scheme !== null && SCRIPT_SCHEMES.has(scheme[1].toLowerCase())
+}
+
+/**
+ * Attribute the serializer puts on a link when `markLinks` is set. It sits
+ * directly before the `href`, in exactly this form, so the pair can be matched
+ * as plain text. A variable's value cannot produce it: values are HTML-escaped
+ * when they are substituted, and markup inserted on purpose (`| raw`) that
+ * carries it only gets its link checked as well.
+ */
+const LINK_MARK = 'data-mailing-link'
+
+const MARKED_LINK = new RegExp(`<a ${LINK_MARK} href="([^"]*)"`, 'g')
+
+// The character references that matter for reading a scheme out of an
+// attribute value: numeric ones (which can spell any letter), and the named
+// ones for the characters the scheme check looks at or that escaping produces.
+// `&NewLine;` and `&Tab;` count because a browser drops those characters from
+// a URL, and `&colon;` because it ends the scheme.
+const NAMED_REFERENCES: Record<string, string> = {
+  amp: '&',
+  apos: "'",
+  colon: ':',
+  gt: '>',
+  lt: '<',
+  NewLine: '\n',
+  quot: '"',
+  Tab: '\t',
+}
+
+/**
+ * Decodes the character references in an attribute value once, as a browser
+ * does before it uses the value as a URL. Numeric references are decoded with
+ * or without their closing semicolon, which browsers accept too.
+ */
+function decodeCharacterReferences(value: string): string {
+  return value.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));?/gi, (match, decimal, hex, name) => {
+    if (name !== undefined) {
+      return NAMED_REFERENCES[name] ?? match
+    }
+    const codePoint = decimal !== undefined ? Number.parseInt(decimal, 10) : Number.parseInt(hex, 16)
+    return codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : match
+  })
+}
+
+/**
+ * Checks the links of a rendered HTML body that was serialized with
+ * `markLinks`, and removes the marks.
+ *
+ * The serializer can only judge a link URL as it was typed in the editor. A
+ * URL that contains a template tag (`{{link}}`) gets its value later, from the
+ * template engine, and that value may come from user input. So the check for
+ * script-capable schemes (see {@link hasScriptScheme}) is repeated here on the
+ * `href` the engine produced. A link that fails it keeps its text and gets the
+ * harmless `href="#"`, the same result as for a refused URL typed in the
+ * editor. Any other URL is left exactly as rendered.
+ *
+ * @returns the HTML without marks, and how many links were refused.
+ */
+export function refuseScriptLinks(html: string): { html: string; refused: number } {
+  let refused = 0
+  const checked = html.replace(MARKED_LINK, (_match, href: string) => {
+    if (hasScriptScheme(decodeCharacterReferences(href))) {
+      refused++
+      return '<a href="#"'
+    }
+    return `<a href="${href}"`
+  })
+  return { html: checked, refused }
+}
+
 /**
  * Allow-lists safe URL schemes (http, https, mailto) plus relative/anchor URLs,
  * escapes the result, and returns '#' for anything else (e.g. javascript:).
@@ -199,11 +297,17 @@ export function safeUrl(rawUrl: string): string {
  * engine's tags (e.g. `{{resetUrl}}` or `{{ url | append: "/x" }}`) are left
  * unescaped so the engine can parse them, and everything else is
  * attribute-escaped. The scheme allow-list applies to the URL as written, so a
- * URL that starts with a tag passes as relative and the scheme of the value
- * substituted into it is not checked.
+ * URL that starts with a tag passes as relative. The scheme of the value
+ * substituted into it is checked after rendering, by {@link refuseScriptLinks}.
  */
 function safeTemplateUrl(rawUrl: string, syntax: TemplateTagSyntax): string {
   const url = (rawUrl || '#').trim()
+  // Checked before the allow-list below, which passes every URL that does not
+  // start with a letter as relative: a script scheme behind a control
+  // character (which `trim` leaves in place and a browser skips) is such a URL.
+  if (hasScriptScheme(url)) {
+    return '#'
+  }
   if (/^(?:https?:|mailto:)/i.test(url) || /^[^a-z]/i.test(url)) {
     return escapeOutsideTags(url, syntax, escapeHtml)
   }
@@ -254,7 +358,8 @@ function serializeNodeToHTML(node: SerializedLexicalNode, options: RichTextSeria
       // text but drops the anchor rather than pointing at a dead `#`.
       if (!url) {return linkChildren}
       const target = newTab ? ' target="_blank" rel="noopener noreferrer"' : ''
-      return `<a href="${safeTemplateUrl(url, options.templateSyntax || 'none')}"${target}>${linkChildren}</a>`
+      const mark = options.markLinks ? ` ${LINK_MARK}` : ''
+      return `<a${mark} href="${safeTemplateUrl(url, options.templateSyntax || 'none')}"${target}>${linkChildren}</a>`
     }
 
     case 'heading': {

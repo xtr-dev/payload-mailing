@@ -97,12 +97,18 @@ field rejects URLs with spaces.
 
 A URL typed in the editor is only kept when it starts with `http:`, `https:`
 or `mailto:`, or is relative. Anything else becomes `#`. That check runs on
-the URL as typed, so the value of a variable is not checked: with
-`resetUrl: 'javascript:alert(1)'` the email contains
-`<a href="javascript:alert(1)">`.
+the URL as typed. The value of a variable is checked after rendering, and
+only for schemes that can run script: with `resetUrl: 'javascript:alert(1)'`,
+a `data:` URL or a `vbscript:` URL, the email contains `<a href="#">` and the
+error is logged. With `strictTemplates: true`, `sendEmail` throws a
+`TemplateRenderError` instead. Capitals, leading whitespace and control
+characters, and tabs or line breaks inside the scheme make no difference.
+Any other value, such as `https:`, `mailto:`, `tel:` or a relative URL, is
+used as it is. The plain-text body shows the URL as text and is not changed.
 
-Pass only URLs you built yourself. If a URL comes from user input, check its
-scheme first and pass it unchanged:
+So a variable can still point a link at a site you did not expect. Pass only
+URLs you built yourself. If a URL comes from user input, check its scheme
+first and pass it unchanged:
 
 ```typescript
 const url = new URL(input) // throws on a malformed URL

@@ -5,6 +5,8 @@ import type { SerializedLinkFields } from './richTextSerializer.js'
 import { escapeHtml as entryEscapeHtml, safeUrl as entrySafeUrl } from '../index.js'
 import {
   escapeHtml,
+  hasScriptScheme,
+  refuseScriptLinks,
   safeUrl,
   serializeRichTextToHTML,
   serializeRichTextToText,
@@ -40,6 +42,92 @@ describe('escapeHtml', () => {
   })
 })
 
+describe('hasScriptScheme', () => {
+  test.each([
+    'javascript:alert(1)',
+    'JAVASCRIPT:alert(1)',
+    'data:text/html;base64,PHNjcmlwdD4=',
+    'VbScript:msgbox(1)',
+    ' javascript:alert(1)',
+    '\u0000\u0001\u001f javascript:alert(1)',
+    'jav\tascr\nipt\r:alert(1)',
+    'javascript\t:alert(1)',
+  ])('is true for %j', (url) => {
+    expect(hasScriptScheme(url)).toBe(true)
+  })
+
+  test.each([
+    '',
+    '#',
+    'https://example.com',
+    'http://example.com',
+    'mailto:hi@example.com',
+    'tel:+31201234567',
+    'sms:+31201234567',
+    '/path',
+    'relative/path',
+    'javascript',
+    'javascript.html',
+    'data',
+    './javascript:alert(1)',
+    '/x?next=javascript:alert(1)',
+    'xjavascript:alert(1)',
+    '{{link}}',
+  ])('is false for %j', (url) => {
+    expect(hasScriptScheme(url)).toBe(false)
+  })
+})
+
+describe('refuseScriptLinks', () => {
+  const marked = (href: string) => `<p><a data-mailing-link href="${href}">Go</a></p>`
+
+  test('removes the mark and keeps an ordinary href as rendered', () => {
+    expect(refuseScriptLinks(marked('https://x.test/?a=1&amp;b=2'))).toEqual({
+      html: '<p><a href="https://x.test/?a=1&amp;b=2">Go</a></p>',
+      refused: 0,
+    })
+  })
+
+  test('replaces a script-capable href with # and counts it', () => {
+    expect(refuseScriptLinks(marked('javascript:alert(1)') + marked('data:text/html,x'))).toEqual({
+      html: '<p><a href="#">Go</a></p><p><a href="#">Go</a></p>',
+      refused: 2,
+    })
+  })
+
+  test.each([
+    '&#106;avascript:alert(1)',
+    '&#x6A;avascript:alert(1)',
+    '&#106avascript:alert(1)',
+    'javascript&colon;alert(1)',
+    'java&Tab;script:alert(1)',
+    'java&NewLine;script:alert(1)',
+    '&#1;javascript:alert(1)',
+  ])('reads character references the way a browser does: %s', (href) => {
+    expect(refuseScriptLinks(marked(href)).refused).toBe(1)
+  })
+
+  test('an escaped ampersand is not a character reference of its own', () => {
+    // The browser shows this href as the literal text `&#106;avascript:…`, a relative URL.
+    expect(refuseScriptLinks(marked('&amp;#106;avascript:alert(1)')).refused).toBe(0)
+  })
+
+  test('leaves links without the mark alone', () => {
+    const html = '<a href="javascript:alert(1)">x</a>'
+    expect(refuseScriptLinks(html)).toEqual({ html, refused: 0 })
+  })
+})
+
+describe('serializeRichTextToHTML with markLinks', () => {
+  test('puts the mark directly before the href, and nothing without the option', () => {
+    const content = state(paragraph(linkNode('https://example.com', 'x')))
+    expect(serializeRichTextToHTML(content, { markLinks: true })).toBe(
+      '<p><a data-mailing-link href="https://example.com">x</a></p>',
+    )
+    expect(serializeRichTextToHTML(content)).toBe('<p><a href="https://example.com">x</a></p>')
+  })
+})
+
 describe('safeUrl', () => {
   test('allows http, https and mailto schemes', () => {
     expect(safeUrl('https://example.com')).toBe('https://example.com')
@@ -57,6 +145,11 @@ describe('safeUrl', () => {
     expect(safeUrl('JavaScript:alert(1)')).toBe('#')
     expect(safeUrl('vbscript:msgbox(1)')).toBe('#')
     expect(safeUrl('data:text/html,<script>alert(1)</script>')).toBe('#')
+  })
+
+  test('rejects a script scheme behind control characters, which a browser skips', () => {
+    expect(safeUrl('\u0001javascript:alert(1)')).toBe('#')
+    expect(safeUrl('\u0000 \u001fdata:text/html,x')).toBe('#')
   })
 
   test('escapes quotes to prevent attribute break-out', () => {
