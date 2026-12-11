@@ -523,6 +523,10 @@ Without the spread the hook that queues the send job is gone, and emails stay
 [The `collections` option](https://github.com/xtr-dev/payload-mailing/blob/main/docs/reference.md#the-collections-option)
 has a full example, with a hook that reports failed emails.
 
+Do not set `versions.drafts` on the emails collection: the app then fails to
+start, for the reason given under [Limits](#limits). `versions` without
+drafts works.
+
 To react to a send or a failure, add your own `afterChange` hook to the
 emails collection that way. It runs when an email becomes `sent`, goes back
 to `pending` after a failed attempt, or becomes `failed` after its last
@@ -548,6 +552,12 @@ change is rolled back. It does not run when an email is claimed (`pending` to
 - **Images uploaded in the editor are left out of the email, and attachments
   are not stored.** The [recipes](https://github.com/xtr-dev/payload-mailing/blob/main/docs/recipes.md)
   show a logo in a layout and attachments added in `beforeSend`.
+- **The emails collection cannot have drafts.** With `versions.drafts` on
+  it, set through `collections.emails` or by another plugin, the app throws
+  at startup. The claim described under [Delivery guarantees](#delivery-guarantees)
+  is written straight to the database, and with drafts Payload updates a
+  document from its latest version, so the next update would undo the claim
+  and the email could be sent twice. `versions` without drafts works.
 - **Nothing in the admin panel resends an email.** Staff with `emails.update`
   can set a `failed` email back to `pending`, which queues it again.
 
@@ -579,6 +589,7 @@ has all of them, every export of the package, and the less common
 | An email stays `pending`. | No job runner is running the email's queue. Check that `jobs.autoRun` names the same queue as the plugin option `queue`, that the server stays running and has handled an admin or API request since it started, and that `scheduledAt` is not in the future. An email with an `error` and a recent `lastAttemptAt` is waiting for its retry. If you override `hooks` on the emails collection, spread `Emails.hooks`. |
 | An email is `sent` but nothing arrived. | Without an `email` adapter in the Payload config, Payload only logs the email. Look for `No email adapter provided` in the server log. |
 | An email stays `processing`. | The process stopped during the send. Add the route from [Recommended production setup](#recommended-production-setup). |
+| The app does not start: `the emails collection "emails" has drafts enabled`. | `versions.drafts` is set on the emails collection, which the plugin does not support. Remove it from `collections.emails`, or from the plugin that adds it. See [Limits](#limits). |
 | The preview is missing from the template form. | Run `payload generate:importmap` and restart the app. |
 | The email contains a literal `{{ name }}` or `{% if %}`. | The template has a syntax error and `strictTemplates` is off. The server log has the error. |
 

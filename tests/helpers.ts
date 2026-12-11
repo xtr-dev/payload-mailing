@@ -1,4 +1,4 @@
-import type { CollectionConfig, EmailAdapter, Payload, SendEmailOptions } from 'payload'
+import type { CollectionConfig, EmailAdapter, Payload, Plugin, SendEmailOptions } from 'payload'
 
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { testDatabaseAdapter } from '@xtr-dev/payload-tx/testing'
@@ -32,6 +32,11 @@ export const startApp = async (options: {
   database?: Omit<Parameters<typeof testDatabaseAdapter>[0], 'name'>
   name: string
   plugin?: Partial<MailingPluginConfig>
+  /**
+   * Host plugins listed after the mailing plugin, which therefore see, and can
+   * change, the collections it registered.
+   */
+  pluginsAfterMailing?: Plugin[]
   sendDelayMs?: number
 }): Promise<TestApp> => {
   const sent: SendEmailOptions[] = []
@@ -62,6 +67,7 @@ export const startApp = async (options: {
         defaultFrom: 'noreply@example.com',
         ...options.plugin,
       }),
+      ...(options.pluginsAfterMailing ?? []),
     ],
     secret: 'test-secret',
     telemetry: false,

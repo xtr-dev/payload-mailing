@@ -73,3 +73,55 @@ describe('collection slug configuration', () => {
     expect(payload.mailing.collections).toEqual({ emails: 'outbox', templates: 'mail-templates' })
   })
 })
+
+describe('drafts on the emails collection', () => {
+  it.each([
+    ['versions: { drafts: true }', { drafts: true }],
+    ['versions: { drafts: { autosave: true } }', { drafts: { autosave: true } }],
+  ])('refuses %s when the plugin is applied', (_label, versions) => {
+    expect(() => buildPlugin({ collections: { emails: { versions } } })).toThrow(
+      /emails collection "emails" has drafts enabled \(versions\.drafts\)/,
+    )
+  })
+
+  it('names the collection by its configured slug and says what to change', () => {
+    expect(() => buildPlugin({ collections: { emails: { slug: 'outbox', versions: { drafts: true } } } })).toThrow(
+      /@xtr-dev\/payload-mailing: the emails collection "outbox" has drafts enabled.*sent more than once.*Remove `versions\.drafts`/s,
+    )
+  })
+
+  it.each([
+    ['versions: true', true],
+    ['versions: { drafts: false }', { drafts: false }],
+    ['versions: { maxPerDoc: 5 }', { maxPerDoc: 5 }],
+  ])('accepts %s, which keeps versions without drafts', (_label, versions) => {
+    const config = buildPlugin({ collections: { emails: { versions } } })
+
+    expect(config.collections?.find(({ slug }) => slug === 'emails')?.versions).toEqual(versions)
+  })
+
+  it('accepts drafts on the templates collection', () => {
+    expect(() => buildPlugin({ collections: { templates: { versions: { drafts: true } } } })).not.toThrow()
+  })
+
+  it('refuses at startup when drafts were added after the plugin was applied, before the host onInit runs', async () => {
+    let hostOnInitRan = false
+    const config = mailingPlugin({})({
+      collections: [],
+      onInit: () => {
+        hostOnInitRan = true
+      },
+    } as unknown as Config)
+    // What Payload hands to onInit when another plugin, listed after this one,
+    // turned drafts on: the collection's final config has `versions.drafts`.
+    const payload = {
+      collections: { emails: { config: { versions: { drafts: { autosave: false }, maxPerDoc: 100 } } } },
+      db: {},
+      email: {},
+    } as any
+
+    await expect(config.onInit!(payload)).rejects.toThrow(/emails collection "emails" has drafts enabled/)
+    expect(hostOnInitRan).toBe(false)
+    expect(payload.mailing).toBeUndefined()
+  })
+})

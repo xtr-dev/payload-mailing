@@ -58,14 +58,22 @@ collections: {
 ```
 
 In the object form, `access` and `admin` are merged with the plugin's values.
-Every other key replaces the plugin's value, and two of them break the plugin
-when you set them without spreading the defaults:
+Every other key replaces the plugin's value, and three of them break the
+plugin. The first two do so when you set them without spreading the defaults:
 
 - **`hooks` on `emails` removes the hook that queues the send job.** Emails
   are then created and stay `pending`, with no error anywhere.
 - **`fields` replaces all of the plugin's fields.**
+- **`versions.drafts` on `emails` stops the app at startup**, with an error
+  that names the collection. The plugin claims an email for a send attempt
+  with a write straight to the database. With drafts, Payload updates a
+  document from its latest version, which that write does not change, so the
+  next update would undo the claim and a second run could send the email
+  again. The same error is thrown when another plugin adds drafts to the
+  collection, except on Postgres, where the database refuses the schema
+  first (`enum_emails_status`). `versions` without drafts works.
 
-Spread the exported defaults to keep both:
+Spread the exported defaults to keep the plugin's hooks and fields:
 
 ```typescript
 import { Emails, mailingPlugin } from '@xtr-dev/payload-mailing'
