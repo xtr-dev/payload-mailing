@@ -8,7 +8,7 @@
   <a href="https://github.com/xtr-dev/payload-mailing/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/xtr-dev/payload-mailing/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
   <a href="https://payloadcms.com"><img src="https://img.shields.io/npm/dependency-version/@xtr-dev/payload-mailing/peer/payload?style=flat" alt="Supported Payload versions"></a>
   <a href="https://github.com/xtr-dev/payload-mailing/blob/main/LICENSE"><img src="https://img.shields.io/npm/l/@xtr-dev/payload-mailing?style=flat" alt="Licence"></a>
-  <a href="https://xtr-dev.github.io/payload-plugins/mailing/"><img src="https://img.shields.io/badge/docs-xtr--dev.github.io-informational?style=flat" alt="Documentation"></a>
+  <a href="https://plugins.xtr.dev/mailing/"><img src="https://img.shields.io/badge/docs-plugins.xtr.dev-informational?style=flat" alt="Documentation"></a>
 </p>
 
 A PayloadCMS plugin for transactional email. Editors write email templates in
