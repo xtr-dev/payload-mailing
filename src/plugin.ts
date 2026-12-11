@@ -10,6 +10,7 @@ import { previewTemplateHandler } from './endpoints/previewTemplate.js'
 import { mailingJobs } from './jobs/index.js'
 import { MailingService } from './services/MailingService.js'
 import { validateFormattingOptions } from './utils/formatOptions.js'
+import { resolveCollectionSlug } from './utils/helpers.js'
 import { createContextLogger } from './utils/logger.js'
 
 
@@ -22,7 +23,7 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
 
   // Handle templates collection configuration
   const templatesConfig = pluginConfig.collections?.templates
-  const templatesSlug = typeof templatesConfig === 'string' ? templatesConfig : 'email-templates'
+  const templatesSlug = resolveCollectionSlug(templatesConfig, 'email-templates')
   const templatesOverrides = typeof templatesConfig === 'object' ? templatesConfig : {}
 
   // Create base templates collection with custom editor if provided. The
@@ -57,7 +58,7 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
 
   // Handle emails collection configuration
   const emailsConfig = pluginConfig.collections?.emails
-  const emailsSlug = typeof emailsConfig === 'string' ? emailsConfig : 'emails'
+  const emailsSlug = resolveCollectionSlug(emailsConfig, 'emails')
   const emailsOverrides = typeof emailsConfig === 'object' ? emailsConfig : {}
 
   const emailsCollection = {

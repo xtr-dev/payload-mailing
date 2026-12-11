@@ -13,7 +13,7 @@ import type {
 import type { MustacheModule, TemplateEngineAdapter } from './templateEngines.js'
 
 import { withIntlFallback } from '../utils/formatOptions.js'
-import { sanitizeDisplayName } from '../utils/helpers.js'
+import { resolveCollectionSlug, sanitizeDisplayName, stripLineBreaks } from '../utils/helpers.js'
 import { SKIP_EMAIL_JOB_CONTEXT_KEY } from '../utils/jobContext.js'
 import { findEmailJobs } from '../utils/jobScheduler.js'
 import { createContextLogger } from '../utils/logger.js'
@@ -64,11 +64,8 @@ export class MailingService implements IMailingService {
     this.payload = payload
     this.config = config
 
-    const templatesConfig = config.collections?.templates
-    this.templatesCollection = typeof templatesConfig === 'string' ? templatesConfig : 'email-templates'
-
-    const emailsConfig = config.collections?.emails
-    this.emailsCollection = typeof emailsConfig === 'string' ? emailsConfig : 'emails'
+    this.templatesCollection = resolveCollectionSlug(config.collections?.templates, 'email-templates')
+    this.emailsCollection = resolveCollectionSlug(config.collections?.emails, 'emails')
 
     this.logger = createContextLogger(payload, 'MAILING')
 
@@ -200,16 +197,30 @@ export class MailingService implements IMailingService {
     return email
   }
 
+  /**
+   * The sender of an email that has no `from` of its own: the plugin's
+   * `defaultFrom` (with `defaultFromName`), and without that the default
+   * sender of Payload's email adapter (`defaultFromAddress`, with the plugin's
+   * `defaultFromName` or else the adapter's `defaultFromName`). The adapter's
+   * default is what Payload's own `sendEmail` uses for a message without a
+   * sender, so a host that configured it there does not have to repeat it in
+   * the plugin options. Returns '' when neither is set.
+   */
   private getDefaultFrom(): string {
     const fromEmail = this.config.defaultFrom
     const fromName = this.config.defaultFromName
 
-    // Check if fromName exists, is not empty after trimming, and fromEmail exists
-    if (fromName && fromName.trim() && fromEmail) {
+    if (fromEmail) {
       return this.formatEmailAddress(fromEmail, fromName)
     }
 
-    return fromEmail || ''
+    const adapter = this.payload.email as { defaultFromAddress?: unknown; defaultFromName?: unknown } | undefined
+    if (typeof adapter?.defaultFromAddress === 'string' && adapter.defaultFromAddress) {
+      const adapterName = typeof adapter.defaultFromName === 'string' ? adapter.defaultFromName : undefined
+      return this.formatEmailAddress(adapter.defaultFromAddress, fromName && fromName.trim() ? fromName : adapterName)
+    }
+
+    return ''
   }
 
   /**
@@ -278,9 +289,14 @@ export class MailingService implements IMailingService {
     return this.simpleAdapter
   }
 
-  /** Send attempts allowed before an email is marked `failed` (`retryAttempts`, default 3). */
+  /**
+   * Send attempts allowed before an email is marked `failed` (`retryAttempts`,
+   * default 3). Only a missing option gets the default: `0` means what it
+   * says, no retries, and behaves like `1` because the first attempt is always
+   * made.
+   */
   private getMaxAttempts(): number {
-    return this.config.retryAttempts || 3
+    return this.config.retryAttempts ?? 3
   }
 
   /**
@@ -746,7 +762,9 @@ export class MailingService implements IMailingService {
         from: fromField,
         html: email.html,
         replyTo: email.replyTo || undefined,
-        subject: email.subject,
+        // The stored subject is whatever the template rendered or the caller
+        // passed; as a header it must be a single line.
+        subject: typeof email.subject === 'string' ? stripLineBreaks(email.subject) : email.subject,
         text: email.text || undefined,
         to: email.to,
       }
@@ -786,6 +804,12 @@ export class MailingService implements IMailingService {
           this.logger.error('Error in beforeSend hook:', error)
           throw new Error(`beforeSend hook failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
         }
+      }
+
+      // The hook may have set a subject of its own; it gets the same
+      // single-line treatment before the message leaves.
+      if (typeof mailOptions.subject === 'string') {
+        mailOptions.subject = stripLineBreaks(mailOptions.subject)
       }
 
       // Send email using Payload's email adapter

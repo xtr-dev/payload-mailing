@@ -388,3 +388,44 @@ describe('processEmails — selection query', () => {
     ])
   })
 })
+
+describe('the subject is a single line when it reaches the adapter', () => {
+  test('line breaks in the stored subject become spaces', async () => {
+    const payload = stubPayload()
+    payload.update.mockResolvedValue({ docs: [{ id: '1' }] })
+    payload.findByID.mockResolvedValue(baseEmail({ subject: 'Hello\r\nBcc: victim@example.com' }))
+    const svc = makeService(payload)
+
+    await svc.processEmailItem('1', 'pending')
+
+    expect(payload.email.sendEmail.mock.calls[0][0].subject).toBe('Hello Bcc: victim@example.com')
+  })
+
+  test('so do line breaks in a subject set by beforeSend', async () => {
+    const payload = stubPayload()
+    payload.update.mockResolvedValue({ docs: [{ id: '1' }] })
+    payload.findByID.mockResolvedValue(baseEmail())
+    const svc = makeService(payload, {
+      beforeSend: (options: any) => ({ ...options, subject: 'From\nthe hook' }),
+    })
+
+    await svc.processEmailItem('1', 'pending')
+
+    expect(payload.email.sendEmail.mock.calls[0][0].subject).toBe('From the hook')
+  })
+})
+
+describe('retryAttempts: 0', () => {
+  test('means no retry: the first failed attempt marks the email failed', async () => {
+    const payload = stubPayload()
+    payload.update.mockResolvedValue({ docs: [{ id: '1' }] })
+    payload.findByID.mockResolvedValue(baseEmail())
+    payload.email.sendEmail.mockRejectedValue(new Error('smtp down'))
+    const svc = makeService(payload, { retryAttempts: 0 })
+
+    await svc.processEmailItem('1', 'pending')
+
+    const finalCall = payload.update.mock.calls[payload.update.mock.calls.length - 1][0]
+    expect(finalCall.data.status).toBe('failed')
+  })
+})

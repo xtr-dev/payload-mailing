@@ -67,6 +67,37 @@ export const sanitizeDisplayName = (displayName: string, escapeQuotes = false): 
 }
 
 /**
+ * Replaces line breaks in a value that becomes an email header (the subject)
+ * with a space. A header ends at a line break, so a value that keeps one could
+ * add headers of its own to the message. Some email adapters fold line breaks
+ * themselves, but the plugin cannot know which adapter the host uses. Unicode's
+ * line and paragraph separators are included because some mail software treats
+ * them as line breaks too.
+ */
+export const stripLineBreaks = (value: string): string =>
+  value.replace(/[\r\n\u2028\u2029]+/g, ' ')
+
+/**
+ * The slug a `collections.emails` / `collections.templates` setting gives the
+ * collection: the string itself, the `slug` of an override object, or
+ * `fallback`. The plugin registers the collection under this slug, and the
+ * mailing service reads and writes it by the same slug; resolving it in one
+ * place keeps the two from disagreeing.
+ */
+export const resolveCollectionSlug = (setting: unknown, fallback: string): string => {
+  if (typeof setting === 'string' && setting) {
+    return setting
+  }
+  if (setting && typeof setting === 'object') {
+    const slug = (setting as { slug?: unknown }).slug
+    if (typeof slug === 'string' && slug) {
+      return slug
+    }
+  }
+  return fallback
+}
+
+/**
  * Sanitize and validate fromName for emails
  * Wrapper around sanitizeDisplayName for consistent fromName handling
  * @param fromName - The fromName to sanitize

@@ -5,16 +5,16 @@ point into the [README](https://github.com/xtr-dev/payload-mailing#readme).
 
 ## Plugin options
 
-All options are optional in the type. Set `defaultFrom` unless every send
-passes its own `from`.
+All options are optional. Without `defaultFrom`, an email that sets no `from`
+is sent from the email adapter's default sender.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `defaultFrom` | `string` | none | Sender address for emails without `from`. |
-| `defaultFromName` | `string` | none | Display name used with `defaultFrom`. |
+| `defaultFrom` | `string` | the adapter's `defaultFromAddress` | Sender address for emails without `from`. |
+| `defaultFromName` | `string` | the adapter's `defaultFromName`, when its address is used | Display name of the default sender. |
 | `collections` | `{ emails?, templates? }` | `'emails'`, `'email-templates'` | Rename or override the collections. See [below](#the-collections-option). |
 | `queue` | `string` | `'default'` | Job queue for `process-email` jobs. |
-| `retryAttempts` | `number` | `3` | Total send attempts per email, the first one included. `1` means no retry. `0` is treated as `3`. |
+| `retryAttempts` | `number` | `3` | Total send attempts per email, the first one included. `1` means no retry, and so does `0`. |
 | `retryDelay` | `number` (ms) | `300000` | Wait after a failed attempt before the next one. |
 | `processingTimeout` | `number` (ms) | `900000` | How long an email may stay `processing` before the sweep releases it. |
 | `strictTemplates` | `boolean` | `false` | Reject a send whose template does not render, instead of sending it with the broken tags visible. Set it to `true`. |
@@ -84,22 +84,12 @@ mailingPlugin({
 })
 ```
 
-**A renamed collection cannot get access rules through this option.** The
-string form takes no `access`, and a `slug` key in the object form breaks
-sending, because the plugin keeps looking for `emails`. Rename with the
-string form and grant access in a plugin of your own, listed after
-`mailingPlugin`:
+**To rename a collection and override it at once**, give the object a `slug`.
+The plugin registers the collection under that slug and uses it for every
+read and write:
 
 ```typescript
-import type { Plugin } from 'payload'
-
-const grantOutboxAccess: Plugin = (config) => ({
-  ...config,
-  collections: config.collections?.map((c) =>
-    c.slug === 'outbox' ? { ...c, access: { ...c.access, read: isStaff } } : c,
-  ),
-})
-// plugins: [mailingPlugin({ collections: { emails: 'outbox' } }), grantOutboxAccess]
+mailingPlugin({ collections: { emails: { slug: 'outbox', access: { read: isStaff } } } })
 ```
 
 ## Synchronous sends
