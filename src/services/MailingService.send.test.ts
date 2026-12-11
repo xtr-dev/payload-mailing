@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 
+import { collectionsOfUnsupportedAdapter } from '../../tests/unsupportedAdapter.js'
 import { MailingService } from './MailingService.js'
 
 // A stub Payload whose `find`/`findByID`/`update`/`email.sendEmail` are spies,
@@ -8,6 +9,9 @@ import { MailingService } from './MailingService.js'
 // uses (`{ db: {}, email: {} }`), extended with the calls this path makes.
 const stubPayload = () =>
   ({
+    // An adapter without an atomic claim: the service falls back to the
+    // guarded `update` these tests observe (see collectionsOfUnsupportedAdapter).
+    collections: collectionsOfUnsupportedAdapter,
     db: {},
     email: { sendEmail: vi.fn().mockResolvedValue(undefined) },
     find: vi.fn().mockResolvedValue({ docs: [] }),
@@ -67,6 +71,47 @@ describe('processEmailItem — the atomic claim', () => {
     expect(payload.email.sendEmail).not.toHaveBeenCalled()
     expect(payload.findByID).not.toHaveBeenCalled()
     expect(payload.update).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the claim on a database adapter without an atomic statement', () => {
+  // The stub's `db` is no adapter claimUpdate knows, so it throws
+  // AtomicUpdateUnavailableError and the service uses Payload's guarded bulk
+  // update instead. These tests pin what that fallback asks for.
+  test('an expected attempt count becomes part of the guard', async () => {
+    const payload = stubPayload()
+    payload.update.mockResolvedValue({ docs: [] })
+    const svc = makeService(payload)
+
+    await svc.processEmailItem('1', 'pending', 2)
+
+    expect(payload.update).toHaveBeenCalledTimes(1)
+    expect(payload.update.mock.calls[0][0].where).toEqual({
+      and: [{ id: { equals: '1' } }, { status: { equals: 'pending' } }, { attempts: { equals: 2 } }],
+    })
+    expect(payload.email.sendEmail).not.toHaveBeenCalled()
+  })
+
+  test('an expected count of 0 also accepts an email without a stored count', async () => {
+    const payload = stubPayload()
+    payload.update.mockResolvedValue({ docs: [] })
+    const svc = makeService(payload)
+
+    await svc.processEmailItem('1', 'pending', 0)
+
+    expect(payload.update.mock.calls[0][0].where.and[2]).toEqual({
+      or: [{ attempts: { equals: 0 } }, { attempts: { exists: false } }],
+    })
+  })
+
+  test('an error other than AtomicUpdateUnavailableError is not swallowed by the fallback', async () => {
+    const payload = stubPayload()
+    // Without `collections`, claimUpdate fails on the stub itself.
+    delete payload.collections
+    const svc = makeService(payload)
+
+    await expect(svc.processEmailItem('1', 'pending')).rejects.toThrow()
+    expect(payload.update).not.toHaveBeenCalled()
   })
 })
 

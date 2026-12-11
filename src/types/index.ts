@@ -233,7 +233,17 @@ export interface RetryFailedEmailsOptions {
 }
 
 export interface MailingService {
-  processEmailItem(emailId: string, expectedStatus?: 'failed' | 'pending'): Promise<void>
+  /**
+   * Sends one email if it can be claimed: it must still have `expectedStatus`
+   * (default `pending`) and, when `expectedAttempts` is given, still have that
+   * `attempts` count (`0` and `null` both mean "never attempted"). Resolves
+   * without sending when the claim is lost.
+   */
+  processEmailItem(
+    emailId: string,
+    expectedStatus?: 'failed' | 'pending',
+    expectedAttempts?: null | number,
+  ): Promise<void>
   processEmails(): Promise<void>
   renderTemplate(templateSlug: string, variables: TemplateVariables): Promise<{ html: string; subject: string; text: string }>
   renderTemplateDocument(template: BaseEmailTemplateDocument, variables: TemplateVariables): Promise<{ html: string; subject: string; text: string }>

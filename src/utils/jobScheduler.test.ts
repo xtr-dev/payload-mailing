@@ -126,6 +126,47 @@ describe('ensureEmailJob', () => {
     })
   })
 
+  test('with an attempt count, the queued job carries it', async () => {
+    const payload = createPayload()
+
+    await ensureEmailJob(payload as never, 42, { attempts: 0 })
+
+    expect(payload.jobs.queue).toHaveBeenCalledWith(
+      expect.objectContaining({ input: { attempts: 0, emailId: '42' } })
+    )
+  })
+
+  test('with an attempt count, a job queued for another count is not reused', async () => {
+    // Job 7 was queued for the first attempt; the email has since failed once,
+    // so that job will not send it and a new one is needed.
+    const find = vi.fn().mockResolvedValue({
+      docs: [{ id: 7, input: { attempts: 0, emailId: '42' } }],
+    })
+    const payload = createPayload({ find })
+
+    await expect(ensureEmailJob(payload as never, 42, { attempts: 1 })).resolves.toEqual({
+      created: true,
+      jobIds: ['job-1'],
+    })
+  })
+
+  test('with an attempt count, a job for the same count or without a count is reused', async () => {
+    const find = vi.fn().mockResolvedValue({
+      docs: [
+        { id: 7, input: { attempts: 1, emailId: '42' } },
+        { id: 8, input: { emailId: '42' } },
+        { id: 9, input: { attempts: 0, emailId: '42' } },
+      ],
+    })
+    const payload = createPayload({ find })
+
+    await expect(ensureEmailJob(payload as never, 42, { attempts: 1 })).resolves.toEqual({
+      created: false,
+      jobIds: [7, 8],
+    })
+    expect(payload.jobs.queue).not.toHaveBeenCalled()
+  })
+
   test.each([
     { configured: 'configured', expected: 'explicit', option: 'explicit' },
     { configured: 'configured', expected: 'configured', option: undefined },

@@ -292,6 +292,9 @@ const Emails: CollectionConfig = {
           // 2. Updating the relationship in afterChange causes transaction isolation issues
           //    (the new job isn't committed yet, so the relationship validation fails)
           const { jobIds } = await ensureEmailJob(req.payload, doc.id, {
+            // Ties the job to the email as it is now: once another run has
+            // made an attempt, this job no longer sends it.
+            attempts: typeof doc.attempts === 'number' ? doc.attempts : 0,
             // sendEmail supplies a per-send queue override through the create
             // context. Direct creates retain ensureEmailJob's config fallback.
             queueName: (req.context as { emailQueueName?: string } | undefined)?.emailQueueName,

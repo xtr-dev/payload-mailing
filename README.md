@@ -57,10 +57,13 @@ PayloadCMS ^3.37.0 · Node.js ^18.20.2 || >=20.9.0
   are optional peers that only the admin preview needs.
 - **Email adapter:** any Payload email adapter, for example
   `@payloadcms/email-nodemailer`.
-- **Database:** any Payload database adapter. The plugin uses only Payload's
-  Local API. Its test suite runs on SQLite. Sending was also run by hand on
-  Postgres and MongoDB with Payload 3.94. Postgres and SQLite need a
-  migration (quick start step 4).
+- **Database:** any Payload database adapter. The plugin uses Payload's Local
+  API, except for the claim that keeps two runs from sending the same email,
+  which is a single statement on Payload's Postgres, SQLite and MongoDB
+  adapters (see [An email can be sent twice](#an-email-can-be-sent-twice) for
+  other adapters). The tests of that claim run on SQLite, Postgres 16 and a
+  MongoDB 7 replica set, the rest of the suite on SQLite. Postgres and SQLite
+  need a migration (quick start step 4).
 - `liquidjs` and `mustache`, the template engines, are optional dependencies
   of the plugin and are installed with it by default.
 
@@ -354,18 +357,27 @@ email can still go out twice in these cases:
   still `processing`, the sweep releases it and the retry sends it again. A
   send that takes longer than `processingTimeout` is treated the same way, so
   keep that option above your slowest send.
-- **Two runs handle one email at the same moment.** A run claims an email by
-  changing `pending` to `processing`, but the claim is a read followed by a
-  write, so two runs that start together can both claim it and both send.
-  This needs two jobs for one email that come due together, or a call to
-  `processEmails` or `processAllEmails` that overlaps the job runner or
-  another such call. The setup above avoids those calls and queues one job
-  per email at a time. Two overlapping calls of the sweep queue two retry
-  jobs for one stuck email, and both send it, so let one scheduler call the
-  sweep, and rarely.
+- **Two runs handle one email at the same moment, on a database adapter
+  other than Payload's Postgres, SQLite and MongoDB adapters.** On those three
+  a run claims an email by changing `pending` to `processing` in a single
+  conditional statement, so of any number of jobs and `processEmails`,
+  `processAllEmails` or `retryFailedEmails` calls that reach an email
+  together, one sends it and the others skip it. Overlapping calls of the
+  sweep release a stuck email once and queue one retry job. On another
+  adapter the claim is a read followed by a write, and two runs that start
+  together can both send.
 
-On SQLite, an email claimed by two runs is also stored with each recipient
-address repeated. The nodemailer adapter still delivers one copy per address.
+A job sends only the attempt it was queued for. Its input holds the
+`attempts` count the email had at that moment, and the job does nothing when
+the count has changed since. So when `processEmails` makes an attempt while a
+job for the same email is still waiting, that job does not retry the email
+before `retryDelay` has passed. A `process-email` job that you queue yourself
+with only `emailId` in its input sends the email whenever it is `pending`.
+
+The claim, and the release of a stuck email by the sweep, are written straight
+to the database. Hooks you added to the emails collection do not run for
+those two changes. They still run when the email becomes `sent`, goes back to
+`pending` after a failed send, or becomes `failed`.
 
 ### Throughput and priority
 
@@ -383,7 +395,7 @@ lowest number first, and the oldest first among equals.
 | Function | What it does | When to call it |
 | --- | --- | --- |
 | `retryFailedEmails(payload, { onlyWithAttemptsLeft: true })` | Releases emails stuck in `processing`. Retries `failed` emails that are below `retryAttempts`, which only exist after you raised that option. | On a schedule, next to a job runner. This is the sweep above. |
-| `processAllEmails(payload)` | The same, and it also sends up to 50 due `pending` emails itself. An email is due when its `scheduledAt` and its retry delay have passed. | On a schedule when you have no job runner at all. The queued jobs are then never run and stay in `payload-jobs`. Next to a job runner it can send an email twice. |
+| `processAllEmails(payload)` | The same, and it also sends up to 50 due `pending` emails itself. An email is due when its `scheduledAt` and its retry delay have passed. | On a schedule when you have no job runner at all. The queued jobs are then never run and stay in `payload-jobs`. |
 | `processEmails(payload)` | Releases stuck emails and sends up to 50 due `pending` emails. Leaves `failed` emails alone. | Rarely. It is the first half of `processAllEmails`. |
 | `retryFailedEmails(payload)` | Gives up to 20 `failed` emails one more attempt, including those that used all their attempts. | By hand, after you fixed the cause, such as an outage at the mail provider. Never on a schedule: it would retry a permanently failing email forever. |
 
