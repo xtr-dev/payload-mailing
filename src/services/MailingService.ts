@@ -18,7 +18,7 @@ import { SKIP_EMAIL_JOB_CONTEXT_KEY } from '../utils/jobContext.js'
 import { findEmailJobs } from '../utils/jobScheduler.js'
 import { createContextLogger } from '../utils/logger.js'
 import { resolvePartVariables } from '../utils/perPart.js'
-import { serializeRichTextToHTML, serializeRichTextToText } from '../utils/richTextSerializer.js'
+import { refuseScriptLinks, serializeRichTextToHTML, serializeRichTextToText } from '../utils/richTextSerializer.js'
 import {
   CustomRendererAdapter,
   LiquidEngineAdapter,
@@ -35,6 +35,37 @@ const DEFAULT_PROCESSING_TIMEOUT_MS = 900000
 
 /** Upper bound on stale `processing` emails recovered per processEmails/retryFailedEmails call. */
 const MAX_STALE_CLAIMS_RECOVERED = 50
+
+/**
+ * How long a `pending` email must have been left unwritten before the sweep
+ * queues a job for it (see queueMissingJobs). An email and its job are two
+ * writes on a database without transactions, so a sweep that runs between them
+ * sees an email without a job that is about to get one. The same wait keeps a
+ * second sweep off an email for which the first one is queueing a job.
+ */
+const MISSING_JOB_GRACE_MS = 60000
+
+/** Upper bound on `pending` emails given a missing job per retryFailedEmails call. */
+const MAX_MISSING_JOBS_QUEUED = 50
+
+/** Page size and page limit of the scan for jobs that can still run (see findLiveJobAttempts). */
+const LIVE_JOBS_PAGE_SIZE = 500
+const LIVE_JOBS_MAX_PAGES = 20
+
+/**
+ * Waits between the tries of writing an email's outcome straight to the
+ * database (see writeOutcome): long enough to get past a dropped connection or
+ * a lock, short enough not to hold up the run.
+ */
+const OUTCOME_WRITE_RETRY_WAITS_MS = [250, 1000]
+
+/** What a send attempt, or the release of an interrupted one, leaves on the email. */
+interface EmailOutcome {
+  error: null | string
+  lastAttemptAt?: Date
+  sentAt?: Date
+  status: 'failed' | 'pending' | 'sent'
+}
 
 export class MailingService implements IMailingService {
   private config: MailingPluginConfig
@@ -163,6 +194,62 @@ export class MailingService implements IMailingService {
     return docs.length > 0
   }
 
+  /**
+   * The conditions under which a `pending` email is due for a send attempt at
+   * `now`: its `scheduledAt` has passed (or it has none), and an email that
+   * already failed a send has waited `retryDelay` since that attempt, which is
+   * also when its delayed retry job comes up.
+   */
+  private duePendingConditions(now: number): Where[] {
+    const currentTime = new Date(now).toISOString()
+    const retryTime = new Date(now - this.getRetryDelay()).toISOString()
+    return [
+      {
+        status: {
+          equals: 'pending',
+        },
+      },
+      {
+        or: [
+          {
+            scheduledAt: {
+              exists: false,
+            },
+          },
+          {
+            scheduledAt: {
+              less_than_equal: currentTime,
+            },
+          },
+        ],
+      },
+      {
+        or: [
+          {
+            attempts: {
+              exists: false,
+            },
+          },
+          {
+            attempts: {
+              equals: 0,
+            },
+          },
+          {
+            lastAttemptAt: {
+              exists: false,
+            },
+          },
+          {
+            lastAttemptAt: {
+              less_than_equal: retryTime,
+            },
+          },
+        ],
+      },
+    ]
+  }
+
   private ensureInitialized(): void {
     if (!this.payload || !this.payload.db) {
       throw new Error('MailingService payload not properly initialized')
@@ -184,6 +271,68 @@ export class MailingService implements IMailingService {
     }
 
     await this.liquidInitPromise
+  }
+
+  /**
+   * Reads every `process-email` job that can still run (not completed, not
+   * failed for good) and returns, per email id, the `attempts` counts those
+   * jobs were queued for. A job queued without a count sends the email
+   * whatever its count is and is recorded as `undefined`.
+   *
+   * The email id is inside the job's `input` JSON, which cannot be filtered on
+   * in every database, so the jobs are read page by page and grouped here.
+   * Returns `null` when there are more such jobs than the scan reads
+   * ({@link LIVE_JOBS_PAGE_SIZE} x {@link LIVE_JOBS_MAX_PAGES}): the caller then
+   * cannot tell which emails have a job.
+   */
+  private async findLiveJobAttempts(): Promise<Map<string, (number | undefined)[]> | null> {
+    const attemptsByEmail = new Map<string, (number | undefined)[]>()
+
+    for (let page = 1; page <= LIVE_JOBS_MAX_PAGES; page++) {
+      const result = await this.payload.find({
+        collection: 'payload-jobs',
+        depth: 0,
+        limit: LIVE_JOBS_PAGE_SIZE,
+        page,
+        select: { input: true },
+        sort: '-createdAt',
+        where: {
+          and: [
+            {
+              taskSlug: {
+                equals: 'process-email',
+              },
+            },
+            {
+              completedAt: {
+                exists: false,
+              },
+            },
+            {
+              hasError: {
+                not_equals: true,
+              },
+            },
+          ],
+        },
+      })
+
+      for (const job of result.docs) {
+        const input = (job as { input?: { attempts?: unknown; emailId?: unknown } }).input
+        if (input?.emailId === undefined || input.emailId === null) {
+          continue
+        }
+        const emailId = String(input.emailId)
+        const attempts = typeof input.attempts === 'number' ? input.attempts : undefined
+        attemptsByEmail.set(emailId, [...(attemptsByEmail.get(emailId) ?? []), attempts])
+      }
+
+      if (!result.hasNextPage) {
+        return attemptsByEmail
+      }
+    }
+
+    return null
   }
 
   /**
@@ -405,6 +554,121 @@ export class MailingService implements IMailingService {
   }
 
   /**
+   * Queues a `process-email` job for `pending` emails that are due and have no
+   * job that would send them.
+   *
+   * An email can end up like that: on a database without transactions the
+   * email is stored before its job is queued, and when the queueing fails the
+   * error can only be logged; a retry job can fail to queue the same way; and
+   * a job is gone for good once the job runner gave up on it. A host that only
+   * runs a job runner would never send such an email. This runs as part of
+   * retryFailedEmails, the call such a host already makes on a schedule to
+   * release stuck emails, so it needs nothing new from the host.
+   *
+   * Overlapping calls queue one job per email. Before queueing, a call takes
+   * the email with one conditional statement (`claimUpdate`) that only matches
+   * while the email is still `pending` with the `updatedAt` that was read, and
+   * that moves `updatedAt` by matching. The other calls that read the same
+   * email then match nothing, and calls that start later skip the email
+   * because it was written less than {@link MISSING_JOB_GRACE_MS} ago, by which
+   * time the job is there to be found. Nothing else about the email changes,
+   * and no hook runs.
+   *
+   * A second job for one email would do no harm (the claim in processEmailItem
+   * lets one run send it), so a database without the atomic statement only
+   * checks that the email is still `pending` right before queueing.
+   */
+  private async queueMissingJobs(): Promise<void> {
+    if (!this.payload.jobs) {
+      return
+    }
+
+    const now = Date.now()
+    const { docs: dueEmails } = await this.payload.find({
+      collection: this.emailsCollection,
+      depth: 0,
+      limit: MAX_MISSING_JOBS_QUEUED,
+      // Longest-waiting first, so repeated calls work through a larger number.
+      sort: 'updatedAt',
+      where: {
+        and: [
+          ...this.duePendingConditions(now),
+          {
+            updatedAt: {
+              less_than_equal: new Date(now - MISSING_JOB_GRACE_MS).toISOString(),
+            },
+          },
+        ],
+      },
+    })
+
+    // The usual case with a job runner that keeps up: nothing has been due for
+    // longer than the grace period, and the jobs do not have to be read.
+    if (dueEmails.length === 0) {
+      return
+    }
+
+    const liveJobAttempts = await this.findLiveJobAttempts()
+    if (!liveJobAttempts) {
+      this.logger.warn(
+        `More than ${LIVE_JOBS_PAGE_SIZE * LIVE_JOBS_MAX_PAGES} process-email jobs are waiting to run, too many to tell which pending emails have none; not queueing jobs for emails without one in this call`,
+      )
+      return
+    }
+
+    for (const email of dueEmails) {
+      const emailId = String(email.id)
+      const attempts: number = typeof (email as any).attempts === 'number' ? (email as any).attempts : 0
+      // The same rule as ensureEmailJob: a job queued for another count will
+      // not send the email as it is now, and a job without a count will.
+      const hasJob = (liveJobAttempts.get(emailId) ?? []).some(
+        (jobAttempts) => jobAttempts === undefined || jobAttempts === attempts,
+      )
+      if (hasJob) {
+        continue
+      }
+
+      try {
+        let taken: boolean
+        try {
+          taken = await claimUpdate(this.payload, {
+            id: email.id,
+            collection: this.emailsCollection,
+            onlyIf: { status: 'pending', updatedAt: (email as any).updatedAt },
+            set: { updatedAt: new Date() },
+          })
+        } catch (claimError) {
+          if (!(claimError instanceof AtomicUpdateUnavailableError)) {
+            throw claimError
+          }
+          const current = await this.payload.findByID({
+            id: email.id,
+            collection: this.emailsCollection,
+            depth: 0,
+            disableErrors: true,
+          })
+          taken = (current as { status?: string } | null)?.status === 'pending'
+        }
+        if (!taken) {
+          continue
+        }
+
+        const job = await this.payload.jobs.queue({
+          input: { attempts, emailId },
+          queue: await this.resolveJobQueue(emailId),
+          task: 'process-email',
+        })
+        this.logger.warn(`Email ${emailId} was pending without a job; queued job ${job.id} for it`)
+      } catch (error) {
+        // One email that cannot be handled must not keep the rest of the call
+        // (the other emails, and the retries after it) from running. The email
+        // is looked at again by the next call after the grace period.
+        this.logger.error(`Failed to queue a job for pending email ${emailId}; the next call tries again:`, error)
+      }
+    }
+  }
+
+  /**
    * Releases emails whose send was interrupted: a process that crashes (or is
    * killed) between the `processing` claim and the final status update leaves
    * the email `processing`, and no run would ever claim it again.
@@ -417,11 +681,15 @@ export class MailingService implements IMailingService {
    * send error. `lastAttemptAt` keeps the interrupted claim's time, so the
    * `retryDelay` wait is measured from that try.
    *
-   * Each release is one conditional statement (`claimUpdate`) that changes the
-   * row only while it is still `processing` with the `lastAttemptAt` and
-   * `attempts` that were just read. Concurrent recoveries therefore release a
-   * row once (and queue one retry job), and a row that was finished, or was
-   * released and claimed again, since the read is left alone. A send that
+   * Who releases a row is decided by one conditional statement (`claimUpdate`)
+   * that changes the row only while it is still `processing` with the
+   * `lastAttemptAt` and `attempts` that were just read. Concurrent recoveries
+   * therefore release a row once (and queue one retry job), and a row that was
+   * finished, or was released and claimed again, since the read is left alone.
+   * The winner then writes the new status through the Local API, so the host's
+   * hooks on the emails collection run for it (see writeOutcome). If the
+   * process dies between the two writes, the row is still `processing` and a
+   * later recovery releases it, counting one more attempt. A send that
    * genuinely runs longer than `processingTimeout` can be released and sent a
    * second time, which is why the default is generous.
    */
@@ -475,10 +743,16 @@ export class MailingService implements IMailingService {
       const error = `Send interrupted: the email was still processing ${this.getProcessingTimeout()} ms after it was claimed (the process probably crashed); it may or may not have been delivered`
       const status = willRetry ? 'pending' : 'failed'
 
+      // Whether this run released the row through the atomic statement, in
+      // which case the outcome still has to be written (see below).
+      let wonAtomicRelease = false
       let released: boolean
       try {
-        // No hook runs for this write, so the Emails afterChange hook does not
-        // queue an undelayed job next to the delayed retry job queued below.
+        // The statement only decides who releases the row: it counts the
+        // interrupted attempt and leaves the status alone. Counting the attempt
+        // makes the same statement of a concurrent recovery match nothing, and
+        // the fresh `lastAttemptAt` keeps a recovery that starts a moment later
+        // from taking the row for stale before the outcome below is written.
         released = await claimUpdate(this.payload, {
           id: email.id,
           collection: this.emailsCollection,
@@ -487,8 +761,9 @@ export class MailingService implements IMailingService {
             lastAttemptAt: (email as any).lastAttemptAt ?? null,
             status: 'processing',
           },
-          set: { attempts, error, status },
+          set: { attempts, lastAttemptAt: new Date() },
         })
+        wonAtomicRelease = released
       } catch (claimError) {
         if (!(claimError instanceof AtomicUpdateUnavailableError)) {
           throw claimError
@@ -518,6 +793,22 @@ export class MailingService implements IMailingService {
 
       if (!released) {
         continue
+      }
+
+      if (wonAtomicRelease) {
+        // The new status goes through the Local API, so that the host's own
+        // hooks on the emails collection see the email go from `processing` to
+        // `pending` or `failed` exactly as they do after a failed send. The
+        // context flag keeps the collection's hook from queueing an undelayed
+        // job next to the delayed retry job queued below. `lastAttemptAt` goes
+        // back to the time of the interrupted claim, from which the retry
+        // delay is measured; a row that never had one keeps the release time.
+        const interruptedAt = (email as any).lastAttemptAt
+        await this.writeOutcome(
+          String(email.id),
+          { error, status, ...(interruptedAt ? { lastAttemptAt: new Date(interruptedAt) } : {}) },
+          { [SKIP_EMAIL_JOB_CONTEXT_KEY]: true },
+        )
       }
 
       this.logger.warn(`Email ${email.id} was stuck in processing; released it as ${willRetry ? 'pending' : 'failed'}`)
@@ -598,11 +889,14 @@ export class MailingService implements IMailingService {
     // Both HTML variants render links the same way (fields.url, autolink,
     // resolveInternalLink).
     const serializeOptions = { resolveInternalLink: this.config.resolveInternalLink }
+    // The HTML variants mark their links, so the hrefs can be checked again
+    // once the engine has substituted variables into them (see below).
+    const htmlOptions = { ...serializeOptions, markLinks: true }
     const templateSyntax = adapter.templateSyntax || 'none'
-    const escapedHtml = serializeRichTextToHTML(template.content, serializeOptions)
+    const escapedHtml = serializeRichTextToHTML(template.content, htmlOptions)
     let html = templateSyntax === 'none'
       ? escapedHtml
-      : serializeRichTextToHTML(template.content, { ...serializeOptions, templateSyntax })
+      : serializeRichTextToHTML(template.content, { ...htmlOptions, templateSyntax })
     let text = serializeRichTextToText(template.content, serializeOptions)
 
     // Variables made with perPart() carry a separate value for each MIME part,
@@ -615,6 +909,23 @@ export class MailingService implements IMailingService {
     // like `&` verbatim, otherwise recipients see literal entities (`&amp;`).
     html = await adapter.renderHtml(html, htmlVariables, escapedHtml)
     text = await adapter.render(text, textVariables)
+
+    // A link whose URL is a variable (`{{link}}`) only has its real target
+    // now, and that value may be user input: `javascript:alert(1)` must not
+    // become a clickable href. Such a link is handled like any other render
+    // problem: with `strictTemplates` the render fails, so nothing is sent,
+    // and otherwise the email goes out with the problem defused (the link
+    // points at `#`) and the error is logged. This runs before the layout is
+    // applied, so it only touches links from the template's own content.
+    const links = refuseScriptLinks(html)
+    html = links.html
+    if (links.refused > 0) {
+      const problem = `${links.refused} link(s) in template '${template.slug}' got a URL with a script-capable scheme (javascript:, data: or vbscript:) from the template variables`
+      if (this.config.strictTemplates) {
+        throw new TemplateRenderError('Link', new Error(problem))
+      }
+      this.logger.error(`${problem}; rendered with href="#" instead`)
+    }
 
     // Wrap the rendered body in the resolved layout, if any. The body is the
     // `content` slot and is injected verbatim — it was already escaped during
@@ -633,6 +944,20 @@ export class MailingService implements IMailingService {
     }
 
     return { html, text }
+  }
+
+  /**
+   * The queue a new job for an email belongs on: the queue of the email's most
+   * recent job, so a per-send `queue` override is kept, falling back to the
+   * plugin's `queue`. Finished jobs count: the queue of the email's last job,
+   * run or not, is the one its next job belongs on.
+   */
+  private async resolveJobQueue(emailId: string): Promise<string> {
+    const { docs: existingJobs } = await findEmailJobs(this.payload, emailId, { includeFinished: true })
+    if (typeof existingJobs[0]?.queue === 'string' && existingJobs[0].queue) {
+      return existingJobs[0].queue
+    }
+    return this.config.queue || 'default'
   }
 
   /**
@@ -688,8 +1013,7 @@ export class MailingService implements IMailingService {
    * Queues a `process-email` job that retries a failed send once `retryDelay`
    * has passed (the job's `waitUntil`), so retries happen without the host
    * calling `processEmails()`. The job goes to the queue of the email's most
-   * recent job, so a per-send `queue` override is kept, falling back to the
-   * plugin's `queue`.
+   * recent job (see resolveJobQueue).
    *
    * The job is not a send guarantee on its own and does not need to be unique:
    * whichever run (this job, a `processEmails()` call, ...) wins the atomic
@@ -708,14 +1032,7 @@ export class MailingService implements IMailingService {
     }
 
     try {
-      let queue = this.config.queue || 'default'
-      // Finished jobs count here: the queue of the email's last job, run or not,
-      // is the one its retry belongs on.
-      const { docs: existingJobs } = await findEmailJobs(this.payload, emailId, { includeFinished: true })
-      if (typeof existingJobs[0]?.queue === 'string' && existingJobs[0].queue) {
-        queue = existingJobs[0].queue
-      }
-
+      const queue = await this.resolveJobQueue(emailId)
       const waitUntil = new Date(Date.now() + this.getRetryDelay())
       const job = await this.payload.jobs.queue({
         input: { attempts, emailId },
@@ -726,6 +1043,107 @@ export class MailingService implements IMailingService {
       this.logger.info(`Email ${emailId} send failed; retry job ${job.id} queued for ${waitUntil.toISOString()}`)
     } catch (error) {
       this.logger.error(`Failed to queue a retry job for email ${emailId}; processEmails() will still retry it:`, error)
+    }
+  }
+
+  /**
+   * Stores what a send attempt (or the release of an interrupted one) left on
+   * an email that this run holds the `processing` claim of.
+   *
+   * The write first goes through the Local API, so the host's hooks on the
+   * emails collection run and can react to `sent`, `pending` and `failed`.
+   * Those hooks are host code and can throw, and a database with transactions
+   * then rolls the whole write back. The outcome must not depend on that: a
+   * delivered email left `processing` would be released and delivered again,
+   * and a failed one would have its attempt counted twice. So when the write
+   * fails, the error is logged and the same fields are written straight to the
+   * database, where no hook runs. That write only changes a row that is still
+   * `processing`; a row that already has the outcome (a database without
+   * transactions keeps the write of a hook that threw afterwards) is left as
+   * it is.
+   *
+   * Throws only when the direct write fails as well, after a few tries. The
+   * email then stays `processing` until recoverStaleClaims releases it.
+   */
+  private async writeOutcome(
+    emailId: string,
+    outcome: EmailOutcome,
+    context?: Record<string, unknown>,
+  ): Promise<void> {
+    try {
+      await this.payload.update({
+        id: emailId,
+        collection: this.emailsCollection,
+        ...(context ? { context } : {}),
+        data: {
+          error: outcome.error,
+          ...(outcome.lastAttemptAt ? { lastAttemptAt: outcome.lastAttemptAt.toISOString() } : {}),
+          ...(outcome.sentAt ? { sentAt: outcome.sentAt.toISOString() } : {}),
+          status: outcome.status,
+        },
+      })
+      return
+    } catch (error) {
+      this.logger.error(
+        `Updating email ${emailId} to '${outcome.status}' failed, usually because a hook on the emails collection threw; recording '${outcome.status}' without running hooks:`,
+        error,
+      )
+    }
+
+    const set = {
+      error: outcome.error,
+      ...(outcome.lastAttemptAt ? { lastAttemptAt: outcome.lastAttemptAt } : {}),
+      ...(outcome.sentAt ? { sentAt: outcome.sentAt } : {}),
+      status: outcome.status,
+    }
+
+    for (let attempt = 0; ; attempt++) {
+      try {
+        let written: boolean
+        try {
+          written = await claimUpdate(this.payload, {
+            id: emailId,
+            collection: this.emailsCollection,
+            onlyIf: { status: 'processing' },
+            set,
+          })
+        } catch (claimError) {
+          if (!(claimError instanceof AtomicUpdateUnavailableError)) {
+            throw claimError
+          }
+          // No atomic statement on this adapter: its plain single-document
+          // write is the closest thing that runs no hooks.
+          await this.payload.db.updateOne({ id: emailId, collection: this.emailsCollection, data: set })
+          written = true
+        }
+
+        if (!written) {
+          const current = await this.payload.db.findOne<{ id: number | string; status?: string }>({
+            collection: this.emailsCollection,
+            where: { id: { equals: emailId } },
+          })
+          if (current?.status !== outcome.status) {
+            this.logger.error(
+              `Email ${emailId} was to be recorded as '${outcome.status}' but is no longer processing (status: ${current?.status ?? 'deleted'}); left as it is`,
+            )
+          }
+        }
+        return
+      } catch (error) {
+        const wait = OUTCOME_WRITE_RETRY_WAITS_MS[attempt]
+        if (wait === undefined) {
+          const consequence =
+            outcome.status === 'sent'
+              ? 'It was delivered, stays processing, and will be delivered again once it is released after processingTimeout'
+              : 'It stays processing until it is released after processingTimeout'
+          this.logger.error(`Email ${emailId} could not be recorded as '${outcome.status}'. ${consequence}:`, error)
+          throw new Error(
+            `Email ${emailId} could not be recorded as '${outcome.status}': ${error instanceof Error ? error.message : String(error)}`,
+            { cause: error },
+          )
+        }
+        await new Promise((resolve) => setTimeout(resolve, wait))
+      }
     }
   }
 
@@ -814,49 +1232,42 @@ export class MailingService implements IMailingService {
 
       // Send email using Payload's email adapter
       await this.payload.email.sendEmail(mailOptions)
-
-      await this.payload.update({
-        id: emailId,
-        collection: this.emailsCollection,
-        data: {
-          error: null,
-          sentAt: new Date().toISOString(),
-          status: 'sent',
-        },
-      })
-
     } catch (error) {
       const attempts = await this.incrementAttempts(emailId)
       const willRetry = attempts < this.getMaxAttempts()
 
-      await this.payload.update({
-        id: emailId,
-        collection: this.emailsCollection,
+      await this.writeOutcome(
+        emailId,
+        {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          lastAttemptAt: new Date(),
+          status: willRetry ? 'pending' : 'failed',
+        },
         // The retry job is queued below with the retry delay. Without this flag
         // the Emails afterChange hook would see the row go back to `pending` and
         // queue an undelayed job of its own (or, inside a job run, find the job
         // that is still running and queue nothing).
-        context: { [SKIP_EMAIL_JOB_CONTEXT_KEY]: true },
-        data: {
-          error: error instanceof Error ? error.message : 'Unknown error',
-          lastAttemptAt: new Date().toISOString(),
-          status: willRetry ? 'pending' : 'failed',
-        },
-      })
+        { [SKIP_EMAIL_JOB_CONTEXT_KEY]: true },
+      )
 
       if (willRetry) {
         await this.scheduleRetry(emailId, attempts)
       } else {
         this.logger.error(`Email ${emailId} failed permanently after ${attempts} attempts:`, error)
       }
+      return
     }
+
+    // The adapter has accepted the message. This write sits outside the `try`
+    // above on purpose: whatever goes wrong from here on is a bookkeeping
+    // problem, and treating it as a failed send would put the email back to
+    // `pending` and deliver it a second time.
+    await this.writeOutcome(emailId, { error: null, sentAt: new Date(), status: 'sent' })
   }
 
   async processEmails(): Promise<void> {
     this.ensureInitialized()
     await this.recoverStaleClaims()
-    const currentTime = new Date().toISOString()
-    const retryTime = new Date(Date.now() - this.getRetryDelay()).toISOString()
 
     // Each invocation processes at most 50 due-pending emails (highest priority,
     // oldest first). This bounds the work and memory of a single run; a backlog
@@ -868,53 +1279,7 @@ export class MailingService implements IMailingService {
       // Local API multi-field sort is an array; a comma string is one field name.
       sort: ['priority', 'createdAt'],
       where: {
-        and: [
-          {
-            status: {
-              equals: 'pending',
-            },
-          },
-          {
-            or: [
-              {
-                scheduledAt: {
-                  exists: false,
-                },
-              },
-              {
-                scheduledAt: {
-                  less_than_equal: currentTime,
-                },
-              },
-            ],
-          },
-          // An email that already failed a send waits `retryDelay` after that
-          // attempt before it is tried again, matching the delayed retry job.
-          {
-            or: [
-              {
-                attempts: {
-                  exists: false,
-                },
-              },
-              {
-                attempts: {
-                  equals: 0,
-                },
-              },
-              {
-                lastAttemptAt: {
-                  exists: false,
-                },
-              },
-              {
-                lastAttemptAt: {
-                  less_than_equal: retryTime,
-                },
-              },
-            ],
-          },
-        ],
+        and: this.duePendingConditions(Date.now()),
       },
     })
 
@@ -962,7 +1327,11 @@ export class MailingService implements IMailingService {
    * last attempt. Failed sends with attempts left never reach `failed`; they
    * are retried automatically (see scheduleRetry).
    *
-   * By default this includes emails that used up their `retryAttempts`, which
+   * Before that, every call releases emails stuck in `processing` (see
+   * recoverStaleClaims) and queues a job for due `pending` emails that have
+   * none (see queueMissingJobs).
+   *
+   * By default the retries include emails that used up their `retryAttempts`, which
    * makes it a manual "try these again" action: if the extra attempt fails too,
    * the email stays `failed` (its `attempts` count keeps growing), and calling
    * this on a schedule would retry such an email forever.
@@ -976,6 +1345,7 @@ export class MailingService implements IMailingService {
   async retryFailedEmails(options: RetryFailedEmailsOptions = {}): Promise<void> {
     this.ensureInitialized()
     await this.recoverStaleClaims()
+    await this.queueMissingJobs()
     const retryTime = new Date(Date.now() - this.getRetryDelay()).toISOString()
 
     const conditions: Where[] = [

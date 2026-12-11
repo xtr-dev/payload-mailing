@@ -314,12 +314,17 @@ What happens to a variable's value depends on where it lands:
 | HTML body | HTML-escaped. `{{ value \| raw }}` inserts it as markup, so use that only for values your own code produced. |
 | Plain-text body | Inserted as is. |
 | Subject | Inserted as is. Line breaks become spaces when the email is handed to the adapter, so a value cannot add headers. |
-| Link URL, such as `{{link}}` | HTML-escaped, but the scheme is not checked. |
+| Link URL, such as `{{link}}` | HTML-escaped. A value with the scheme `javascript:`, `data:` or `vbscript:` is refused. Other schemes are not checked. |
 
-**A link URL from user input needs a check of your own.** When the content
-has a link to `{{link}}`, the value `javascript:alert(1)` ends up in the
-`href` unchanged. Check a URL that your code did not build before you pass
-it. Here `input` is such a URL and `share` a template with that link:
+**A link URL from user input still needs a check of your own.** When the
+content has a link to `{{link}}` and the value is `javascript:alert(1)`, the
+link is rendered with `href="#"` and the error is logged. With
+`strictTemplates: true`, `sendEmail` throws a `TemplateRenderError` instead
+and no email is created. The same goes for `data:` and `vbscript:` URLs,
+however they are capitalised or padded with whitespace. Every other URL is
+used as it is, including one to a site you did not expect. Check a URL that
+your code did not build before you pass it. Here `input` is such a URL and
+`share` a template with that link:
 
 ```typescript
 const url = new URL(input) // throws on a malformed or relative URL
@@ -372,6 +377,11 @@ longer than `processingTimeout` (default 15 minutes). It counts the
 interrupted send as a failed attempt and queues a retry job. All three are
 [plugin options](#reference).
 
+An email can also be `pending` without a job, for example when queueing the
+job failed on a database without transactions. `retryFailedEmails` queues a
+new job for a `pending` email that is due, has no job that can still run, and
+was last written more than a minute ago. Overlapping calls queue one job.
+
 ### Recommended production setup
 
 Run a job runner for the plugin's queue, and call `retryFailedEmails` from a
@@ -393,8 +403,9 @@ export async function GET(request: Request) {
     return new Response('Unauthorized', { status: 401 })
   }
   const payload = await getPayload({ config })
-  // Releases emails that a crash left in `processing`. Keep the option:
-  // without it, every call also resends emails that failed for good.
+  // Releases emails that a crash left in `processing`, and queues a job for
+  // pending emails that have none. Keep the option: without it, every call
+  // also resends emails that failed for good.
   await retryFailedEmails(payload, { onlyWithAttemptsLeft: true })
   return Response.json({ ok: true })
 }
@@ -404,7 +415,8 @@ Set `CRON_SECRET` to a long random value and call the route on a schedule,
 for example every 15 minutes with
 `curl -H "Authorization: Bearer $CRON_SECRET" https://example.com/cron/mailing`.
 The interval only decides how long a stuck email waits after
-`processingTimeout`, and calls may overlap. The route calls the Local API,
+`processingTimeout`, or a `pending` email without a job waits for a new one,
+and calls may overlap. The route calls the Local API,
 which skips access control, so the check in the handler is its only protection.
 
 **Serverless hosts** have no process that stays running, so leave `autoRun`
@@ -419,7 +431,7 @@ sends the `Authorization: Bearer` header by itself when the project has a
 
 | Call | What it does | When |
 | --- | --- | --- |
-| `retryFailedEmails(payload, { onlyWithAttemptsLeft: true })` | Releases emails stuck in `processing`. Also retries `failed` emails that have attempts left, which happens only after you raise `retryAttempts`. Sends no `pending` emails. | On a schedule, next to a job runner, as in the route above. |
+| `retryFailedEmails(payload, { onlyWithAttemptsLeft: true })` | Releases emails stuck in `processing`, and queues a job for due `pending` emails that have none. Also retries `failed` emails that have attempts left, which happens only after you raise `retryAttempts`. Sends no `pending` emails itself. | On a schedule, next to a job runner, as in the route above. |
 | `processAllEmails(payload)` | Does what the first row does, and sends up to 50 due `pending` emails itself. An email is due when its `scheduledAt` and its retry delay have passed. | On a schedule when you have no job runner at all. The queued jobs are then never run and stay in `payload-jobs`. |
 | `retryFailedEmails(payload)` | Gives up to 20 `failed` emails one more attempt, including those that used all their attempts. | By hand, after you fixed the cause, such as an outage at the mail provider. Never on a schedule: it would resend a permanently failing email on every call. |
 
@@ -438,9 +450,11 @@ not recorded as `sent`:
   `retryFailedEmails` releases it, and the retry sends it again. A send that
   takes longer than `processingTimeout` is released the same way, so keep
   that option above your slowest send.
-- **Writing `sent` fails**, because of a database error or because a hook
-  that you added to the emails collection throws. The plugin counts that as
-  a failed attempt and retries.
+- **The database refuses the write of `sent`**, also after two more tries.
+  The email stays `processing` and is released and sent again, as in the
+  first case. A hook that you added to the emails collection does not cause
+  this when it throws: the plugin logs the error and records `sent` without
+  running hooks. A failed write of `sent` never counts as a failed attempt.
 - **Someone sets a `sent` email back to `pending`**, which needs
   `emails.update` access.
 - **The database adapter is not Payload's Postgres, SQLite or MongoDB
@@ -494,7 +508,8 @@ await payload.delete({
 ```
 
 Before passing user input as a template variable, read the table under
-[Templates](#templates). The plugin does not check the scheme of a link URL.
+[Templates](#templates). The plugin only refuses a link URL whose scheme can
+run script.
 
 ### Collection overrides and status hooks
 
@@ -511,12 +526,13 @@ has a full example, with a hook that reports failed emails.
 To react to a send or a failure, add your own `afterChange` hook to the
 emails collection that way. It runs when an email becomes `sent`, goes back
 to `pending` after a failed attempt, or becomes `failed` after its last
-attempt. It must not throw: if it throws while the email becomes `sent`, the
-plugin takes the write as failed and sends the email again. It does not run
-when an email is claimed (`pending` to `processing`) or when
-`retryFailedEmails` releases a stuck one, because those two changes are
-written straight to the database. A stuck email with no attempts left
-therefore becomes `failed` without your hook running.
+attempt. That includes a stuck email that `retryFailedEmails` releases: your
+hook sees it go from `processing` to `pending`, or to `failed` when it has no
+attempts left. It should not throw. If it does, the plugin logs the error and
+records the status straight in the database, so the email is not sent again,
+but on a database with transactions whatever your hooks wrote for that
+change is rolled back. It does not run when an email is claimed (`pending` to
+`processing`), because that change is written straight to the database.
 
 ## Limits
 

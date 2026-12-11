@@ -23,13 +23,17 @@ const stubPayload = (jobsFound: any[] = []) =>
     update: vi.fn().mockResolvedValue({ docs: [{ id: '1' }] }),
   }) as any
 
-// processEmails/retryFailedEmails first look for stale `processing` claims
-// (recoverStaleClaims); these helpers keep that lookup out of the way of
-// tests about the main email selection.
-const isStaleClaimLookup = (args: any) => JSON.stringify(args?.where ?? {}).includes('"processing"')
-const emailSelection = (find: any) => find.mock.calls.map((call: any[]) => call[0]).find((args: any) => !isStaleClaimLookup(args))
+// retryFailedEmails first looks for stale `processing` claims
+// (recoverStaleClaims) and for due `pending` emails without a job
+// (queueMissingJobs); these helpers keep those two lookups out of the way of
+// tests about the selection of `failed` emails.
+const whereOf = (args: any) => JSON.stringify(args?.where ?? {})
+const isStaleClaimLookup = (args: any) => whereOf(args).includes('"processing"')
+const isMissingJobLookup = (args: any) => whereOf(args).includes('"pending"')
+const isOtherLookup = (args: any) => isStaleClaimLookup(args) || isMissingJobLookup(args)
+const emailSelection = (find: any) => find.mock.calls.map((call: any[]) => call[0]).find((args: any) => !isOtherLookup(args))
 const selectionReturns = (docs: any[]) => (args: any) =>
-  Promise.resolve({ docs: isStaleClaimLookup(args) ? [] : docs })
+  Promise.resolve({ docs: isOtherLookup(args) ? [] : docs })
 
 const email = (attempts: number) => ({
   id: '1',
@@ -176,7 +180,8 @@ describe('processEmails honours retryDelay for emails that already failed', () =
 
     await svc.processEmails()
 
-    const findCall = emailSelection(payload.find)
+    // processEmails only looks for stale claims before its own selection.
+    const findCall = payload.find.mock.calls.map((call: any[]) => call[0]).find((args: any) => !isStaleClaimLookup(args))
     expect(findCall.where.and[2]).toEqual({
       or: [
         { attempts: { exists: false } },
@@ -288,7 +293,7 @@ describe('retryFailedEmails with onlyWithAttemptsLeft leaves exhausted emails fa
   test('a failed email below the limit that fails again goes back to pending with a retry job', async () => {
     const payload = stubPayload()
     payload.find.mockImplementation((args: any) =>
-      Promise.resolve({ docs: args.collection === 'payload-jobs' || isStaleClaimLookup(args) ? [] : [{ id: '1' }] }),
+      Promise.resolve({ docs: args.collection === 'payload-jobs' || isOtherLookup(args) ? [] : [{ id: '1' }] }),
     )
     // Failed after 3 attempts under an older limit; the limit is now 5.
     payload.findByID.mockResolvedValue(email(3))

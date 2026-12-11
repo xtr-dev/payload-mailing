@@ -72,7 +72,7 @@ import { Emails, mailingPlugin } from '@xtr-dev/payload-mailing'
 import type { CollectionAfterChangeHook } from 'payload'
 
 // Runs after every write to an email and reports one that just failed for
-// good. It must not throw: see the README section linked below.
+// good. It should not throw: see the README section linked below.
 const reportFailure: CollectionAfterChangeHook = ({ doc, previousDoc, req }) => {
   if (doc.status === 'failed' && previousDoc?.status !== 'failed') {
     req.payload.logger.error(`Email ${doc.id} to ${doc.to.join(', ')} failed: ${doc.error}`)
@@ -116,8 +116,9 @@ under [Throughput and priority](https://github.com/xtr-dev/payload-mailing#throu
 When `sendEmail` is given a `req` that is in a transaction and the job cannot
 be queued, the write of the email fails, because the database has given up
 the transaction by then. Without a transaction that failure is only logged:
-the email is stored `pending` without a job, and `processAllEmails` still
-sends it.
+the email is stored `pending` without a job. The next `retryFailedEmails`
+call that runs more than a minute later queues a new job for it, and
+`processAllEmails` sends it itself.
 
 ## Synchronous sends
 
@@ -181,7 +182,7 @@ From `@xtr-dev/payload-mailing`:
 | `renderTemplate(payload, slug, variables)` | `Promise<{ html, text, subject }>` | Renders a stored template without sending, layout included. Throws when the slug does not exist. Does not check required variables. |
 | `processEmails(payload)` | `Promise<void>` | Releases emails stuck in `processing`, then sends up to 50 due `pending` emails. |
 | `processAllEmails(payload)` | `Promise<void>` | `processEmails`, then one more attempt for `failed` emails that are below `retryAttempts`. It never retries an email that used all its attempts. For apps without a job runner. |
-| `retryFailedEmails(payload, options?)` | `Promise<void>` | Releases stuck emails, then gives up to 20 `failed` emails one more attempt. `{ onlyWithAttemptsLeft: true }` skips emails that used all their attempts. |
+| `retryFailedEmails(payload, options?)` | `Promise<void>` | Releases stuck emails, queues a job for up to 50 due `pending` emails that have none, then gives up to 20 `failed` emails one more attempt. `{ onlyWithAttemptsLeft: true }` skips emails that used all their attempts. |
 | `getMailing(payload)` | `{ payload, config, collections, service }` | The plugin's runtime state: your options, the two collection slugs, and the service object the functions above call. Throws when the plugin is not in the config. |
 | `perPart({ html, text })` | marker object | A variable with separate values for the HTML and text parts. |
 | `escapeHtml(value)` | `string` | Escapes `& < > " '`. For HTML you build yourself: a `\| raw` variable or a send without a template. |

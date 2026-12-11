@@ -179,7 +179,10 @@ export interface MailingPluginConfig {
    * `TemplateRenderError` instead of silently falling back to plain `{{ name }}`
    * substitution. It also throws when the configured engine package
    * (`liquidjs` / `mustache`) cannot be loaded, instead of using the simple
-   * replacer. Unknown Liquid filters are only an error in strict mode. `sendEmail` then rejects and nothing is queued, and the admin
+   * replacer. Unknown Liquid filters are only an error in strict mode. So is
+   * a link whose URL gets a script-capable scheme (`javascript:`, `data:`,
+   * `vbscript:`) from a template variable; without strict mode that link is
+   * rendered with `href="#"`. `sendEmail` then rejects and nothing is queued, and the admin
    * preview shows the error. Defaults to `false` (log and fall back), which is
    * the behaviour of earlier releases.
    */
