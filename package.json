@@ -38,6 +38,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:db": "vitest run --config vitest.db.config.ts",
     "test:int": "vitest run --config vitest.int.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
@@ -72,6 +73,8 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
+    "@payloadcms/db-mongodb": "3.94.2",
+    "@payloadcms/db-postgres": "3.94.2",
     "@payloadcms/db-sqlite": "3.94.2",
     "@payloadcms/eslint-config": "^3.28.0",
     "@payloadcms/next": "3.94.2",
@@ -118,5 +121,8 @@
     "url": "https://github.com/xtr-dev/payload-mailing/issues"
   },
   "homepage": "https://github.com/xtr-dev/payload-mailing#readme",
-  "packageManager": "pnpm@10.12.4+sha512.5ea8b0deed94ed68691c9bad4c955492705c5eeb8a87ef86bc62c74a26b037b08ff9570f108b2e4dbd1dd1a9186fea925e527f141c648e85af45631074680184"
+  "packageManager": "pnpm@10.12.4+sha512.5ea8b0deed94ed68691c9bad4c955492705c5eeb8a87ef86bc62c74a26b037b08ff9570f108b2e4dbd1dd1a9186fea925e527f141c648e85af45631074680184",
+  "dependencies": {
+    "@xtr-dev/payload-tx": "^0.1.1"
+  }
 }

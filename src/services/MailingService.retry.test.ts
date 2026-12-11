@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { collectionsOfUnsupportedAdapter } from '../../tests/unsupportedAdapter.js'
 import Emails from '../collections/Emails.js'
 import { SKIP_EMAIL_JOB_CONTEXT_KEY } from '../utils/jobContext.js'
 import { MailingService } from './MailingService.js'
@@ -9,6 +10,9 @@ import { MailingService } from './MailingService.js'
 // that picks the retry job's queue.
 const stubPayload = (jobsFound: any[] = []) =>
   ({
+    // An adapter without an atomic claim: the service falls back to the
+    // guarded `update` these tests observe (see collectionsOfUnsupportedAdapter).
+    collections: collectionsOfUnsupportedAdapter,
     db: {},
     email: { sendEmail: vi.fn().mockRejectedValue(new Error('smtp down')) },
     find: vi.fn().mockImplementation(({ collection }: any) =>
@@ -57,7 +61,9 @@ describe('a failed send with attempts left is retried automatically', () => {
 
     expect(payload.jobs.queue).toHaveBeenCalledTimes(1)
     expect(payload.jobs.queue).toHaveBeenCalledWith({
-      input: { emailId: '1' },
+      // The count after the failed try: the retry job only sends the email
+      // while it still has this count.
+      input: { attempts: 1, emailId: '1' },
       queue: 'mail',
       task: 'process-email',
       waitUntil: new Date(NOW.getTime() + 60000),

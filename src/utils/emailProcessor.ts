@@ -6,9 +6,18 @@ import { createContextLogger } from './logger.js'
  * Processes a single email by ID using the mailing service
  * @param payload Payload instance
  * @param emailId The ID of the email to process
+ * @param options.expectedAttempts Send only while the email's `attempts` count
+ *   still has this value. The `process-email` job passes the count from when
+ *   it was queued, so a job that was overtaken by another run (which sent the
+ *   email, or failed and scheduled a later retry) does nothing. Without it the
+ *   email is sent whenever it is `pending`.
  * @returns Promise that resolves when email is processed
  */
-export async function processEmailById(payload: Payload, emailId: string): Promise<void> {
+export async function processEmailById(
+  payload: Payload,
+  emailId: string,
+  options: { expectedAttempts?: null | number } = {},
+): Promise<void> {
   // Get mailing context from payload
   const mailingContext = (payload as any).mailing
 
@@ -28,7 +37,7 @@ export async function processEmailById(payload: Payload, emailId: string): Promi
   }
 
   // Process the specific email
-  await mailingContext.service.processEmailItem(emailId)
+  await mailingContext.service.processEmailItem(emailId, 'pending', options.expectedAttempts)
 }
 
 /**

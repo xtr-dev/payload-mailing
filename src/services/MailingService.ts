@@ -1,7 +1,7 @@
 import type { Liquid } from 'liquidjs'
 import type {CollectionSlug, Payload, SendEmailOptions, Where} from 'payload';
 
-import { EmailAdapter} from 'payload'
+import { AtomicUpdateUnavailableError, claimUpdate } from '@xtr-dev/payload-tx'
 
 import type {
   BaseEmailDocument,
@@ -79,46 +79,90 @@ export class MailingService implements IMailingService {
   }
 
   /**
-   * Atomically claim an email for processing by transitioning it out of
-   * `expectedStatus` into `processing`.
+   * Claims an email for one send attempt by moving it from `expectedStatus` to
+   * `processing`, and tells whether this caller got it.
    *
-   * The candidate `find` in processEmails/retryFailedEmails and this status
-   * update are separate steps, so two concurrent runs (e.g. an overlapping
-   * cron tick and a per-email job) can both select the same row. To prevent
-   * double-sending we guard the transition on the row's *current* status:
-   * the bulk `update` only matches the row while it is still in
-   * `expectedStatus`, so exactly one run can move it to `processing`. The
-   * loser's `where` matches nothing and `docs` comes back empty, letting us
-   * detect that we did not win the claim and skip the row.
+   * Several runs can pick the same email: overlapping `processEmails()` calls,
+   * two jobs for one email, a job next to a `processEmails()` call. The claim
+   * is what makes them send it once. It is a single conditional statement
+   * (`claimUpdate`): the database changes the row only while it still has
+   * `expectedStatus`, so of any number of concurrent claims exactly one changes
+   * it and the others are told they did not. Payload's own bulk `update` cannot
+   * do this: it first selects the matching documents and then updates each one
+   * by id, so every run that selected the row before the first update goes on
+   * to "win".
+   *
+   * `expectedAttempts` narrows the claim to one particular attempt: the email
+   * must also still have that `attempts` count. A caller that read the email
+   * (or a job that was queued for it) at some earlier moment passes the count
+   * it saw. If another run has sent, or failed to send, the email since then,
+   * the count has moved and the claim fails, so an outdated job cannot retry an
+   * email before the `retryDelay` of its latest attempt has passed. An email
+   * that was never attempted can have `attempts` 0 or no value at all, and both
+   * are accepted for an expected count of 0.
+   *
+   * The claim writes straight to the database, which also keeps it from
+   * rewriting the email's recipients: `to`, `cc` and `bcc` are stored as rows
+   * of their own that a document update deletes and inserts again, and on a
+   * database without transactions two such updates at once left every address
+   * stored several times.
    *
    * @returns `true` if this run won the claim, `false` if another run already
-   *   claimed it (or the row no longer matches `expectedStatus`).
+   *   claimed it (or the email no longer matches).
    */
-  private async claimEmail(emailId: string, expectedStatus: 'failed' | 'pending'): Promise<boolean> {
+  private async claimEmail(
+    emailId: string,
+    expectedStatus: 'failed' | 'pending',
+    expectedAttempts?: null | number,
+  ): Promise<boolean> {
+    const set = { lastAttemptAt: new Date(), status: 'processing' }
+
+    // "Never attempted" is stored as 0 by the field's default and as an empty
+    // field on documents written without it, so both forms are tried. Each try
+    // is atomic by itself and at most one of them can match.
+    const attemptForms: (null | number | undefined)[] =
+      expectedAttempts === undefined ? [undefined] : expectedAttempts ? [expectedAttempts] : [0, null]
+
+    try {
+      for (const attempts of attemptForms) {
+        const claimed = await claimUpdate(this.payload, {
+          id: emailId,
+          collection: this.emailsCollection,
+          onlyIf: attempts === undefined ? { status: expectedStatus } : { attempts, status: expectedStatus },
+          set,
+        })
+        if (claimed) {
+          return true
+        }
+      }
+      return false
+    } catch (error) {
+      if (!(error instanceof AtomicUpdateUnavailableError)) {
+        throw error
+      }
+    }
+
+    // Only reached on a database adapter `claimUpdate` has no atomic statement
+    // for (anything but Payload's Postgres, SQLite and MongoDB adapters). The
+    // guarded bulk update narrows the window in which two runs both claim the
+    // email, but cannot close it.
+    const conditions: Where[] = [{ id: { equals: emailId } }, { status: { equals: expectedStatus } }]
+    if (expectedAttempts !== undefined) {
+      conditions.push(
+        expectedAttempts
+          ? { attempts: { equals: expectedAttempts } }
+          : { or: [{ attempts: { equals: 0 } }, { attempts: { exists: false } }] },
+      )
+    }
     const { docs } = await this.payload.update({
       collection: this.emailsCollection,
       data: {
-        lastAttemptAt: new Date().toISOString(),
+        lastAttemptAt: set.lastAttemptAt.toISOString(),
         status: 'processing',
       },
-      where: {
-        and: [
-          {
-            id: {
-              equals: emailId,
-            },
-          },
-          {
-            status: {
-              equals: expectedStatus,
-            },
-          },
-        ],
-      },
+      where: { and: conditions },
     })
 
-    // A non-empty `docs` means this run's guarded update matched and moved the
-    // row; an empty `docs` means another run already claimed it first.
     return docs.length > 0
   }
 
@@ -357,11 +401,13 @@ export class MailingService implements IMailingService {
    * send error. `lastAttemptAt` keeps the interrupted claim's time, so the
    * `retryDelay` wait is measured from that try.
    *
-   * Each release is a guarded update that only matches while the row is still
-   * `processing` with that stale timestamp, so concurrent recoveries release a
-   * row once, and an in-flight send younger than the timeout is never touched.
-   * A send that genuinely runs longer than `processingTimeout` can be released
-   * and sent a second time, which is why the default is generous.
+   * Each release is one conditional statement (`claimUpdate`) that changes the
+   * row only while it is still `processing` with the `lastAttemptAt` and
+   * `attempts` that were just read. Concurrent recoveries therefore release a
+   * row once (and queue one retry job), and a row that was finished, or was
+   * released and claimed again, since the read is left alone. A send that
+   * genuinely runs longer than `processingTimeout` can be released and sent a
+   * second time, which is why the default is generous.
    */
   private async recoverStaleClaims(): Promise<void> {
     const staleBefore = new Date(Date.now() - this.getProcessingTimeout()).toISOString()
@@ -410,35 +456,57 @@ export class MailingService implements IMailingService {
       const attempts = ((email as any).attempts || 0) + 1
       const willRetry = attempts < this.getMaxAttempts()
 
-      const { docs: released } = await this.payload.update({
-        collection: this.emailsCollection,
-        // Like a failed send, the retry job is queued below with the retry
-        // delay, so the afterChange hook must not queue an undelayed one.
-        context: { [SKIP_EMAIL_JOB_CONTEXT_KEY]: true },
-        data: {
-          attempts,
-          error: `Send interrupted: the email was still processing ${this.getProcessingTimeout()} ms after it was claimed (the process probably crashed); it may or may not have been delivered`,
-          status: willRetry ? 'pending' : 'failed',
-        },
-        where: {
-          and: [
-            {
-              id: {
-                equals: email.id,
-              },
-            },
-            isStale,
-          ],
-        },
-      })
+      const error = `Send interrupted: the email was still processing ${this.getProcessingTimeout()} ms after it was claimed (the process probably crashed); it may or may not have been delivered`
+      const status = willRetry ? 'pending' : 'failed'
 
-      if (released.length === 0) {
+      let released: boolean
+      try {
+        // No hook runs for this write, so the Emails afterChange hook does not
+        // queue an undelayed job next to the delayed retry job queued below.
+        released = await claimUpdate(this.payload, {
+          id: email.id,
+          collection: this.emailsCollection,
+          onlyIf: {
+            attempts: (email as any).attempts ?? null,
+            lastAttemptAt: (email as any).lastAttemptAt ?? null,
+            status: 'processing',
+          },
+          set: { attempts, error, status },
+        })
+      } catch (claimError) {
+        if (!(claimError instanceof AtomicUpdateUnavailableError)) {
+          throw claimError
+        }
+        // The adapter has no atomic statement (see claimEmail): release with a
+        // bulk update guarded on the row still being stale, which two
+        // recoveries at the same moment can both pass.
+        const { docs } = await this.payload.update({
+          collection: this.emailsCollection,
+          // Keeps the afterChange hook from queueing an undelayed job; the
+          // retry job is queued below with the retry delay.
+          context: { [SKIP_EMAIL_JOB_CONTEXT_KEY]: true },
+          data: { attempts, error, status },
+          where: {
+            and: [
+              {
+                id: {
+                  equals: email.id,
+                },
+              },
+              isStale,
+            ],
+          },
+        })
+        released = docs.length > 0
+      }
+
+      if (!released) {
         continue
       }
 
       this.logger.warn(`Email ${email.id} was stuck in processing; released it as ${willRetry ? 'pending' : 'failed'}`)
       if (willRetry) {
-        await this.scheduleRetry(String(email.id))
+        await this.scheduleRetry(String(email.id), attempts)
       }
     }
   }
@@ -612,8 +680,13 @@ export class MailingService implements IMailingService {
    * `pending` -> `processing` claim sends the email, and the others skip it.
    * When jobs are not configured or queueing fails, `processEmails()` still
    * picks the email up once `retryDelay` has passed.
+   *
+   * `attempts` is the email's count after the failed try. It travels in the
+   * job's input, and the job only claims the email while the count is still
+   * that one (see claimEmail), so the job does nothing if another run has
+   * handled this retry before the job came up.
    */
-  private async scheduleRetry(emailId: string): Promise<void> {
+  private async scheduleRetry(emailId: string, attempts: number): Promise<void> {
     if (!this.payload.jobs) {
       return
     }
@@ -629,7 +702,7 @@ export class MailingService implements IMailingService {
 
       const waitUntil = new Date(Date.now() + this.getRetryDelay())
       const job = await this.payload.jobs.queue({
-        input: { emailId },
+        input: { attempts, emailId },
         queue,
         task: 'process-email',
         waitUntil,
@@ -640,10 +713,14 @@ export class MailingService implements IMailingService {
     }
   }
 
-  async processEmailItem(emailId: string, expectedStatus: 'failed' | 'pending' = 'pending'): Promise<void> {
+  async processEmailItem(
+    emailId: string,
+    expectedStatus: 'failed' | 'pending' = 'pending',
+    expectedAttempts?: null | number,
+  ): Promise<void> {
     // Win the atomic claim before doing any work; if a concurrent run already
     // claimed this row, skip it so the email is never sent twice.
-    const claimed = await this.claimEmail(emailId, expectedStatus)
+    const claimed = await this.claimEmail(emailId, expectedStatus, expectedAttempts)
     if (!claimed) {
       return
     }
@@ -744,7 +821,7 @@ export class MailingService implements IMailingService {
       })
 
       if (willRetry) {
-        await this.scheduleRetry(emailId)
+        await this.scheduleRetry(emailId, attempts)
       } else {
         this.logger.error(`Email ${emailId} failed permanently after ${attempts} attempts:`, error)
       }
@@ -818,7 +895,9 @@ export class MailingService implements IMailingService {
     })
 
     for (const email of pendingEmails) {
-      await this.processEmailItem(String(email.id), 'pending')
+      // Claiming with the `attempts` count this query returned skips an email
+      // that another run sent, or failed to send, after the query ran.
+      await this.processEmailItem(String(email.id), 'pending', (email as any).attempts ?? null)
     }
   }
 
@@ -926,7 +1005,7 @@ export class MailingService implements IMailingService {
     })
 
     for (const email of failedEmails) {
-      await this.processEmailItem(String(email.id), 'failed')
+      await this.processEmailItem(String(email.id), 'failed', (email as any).attempts ?? null)
     }
   }
 

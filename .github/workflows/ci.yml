@@ -13,6 +13,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The jobs only read the repository: they check out, install and run tests.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -46,6 +50,11 @@ jobs:
       - name: Test (integration)
         run: pnpm test:int
 
+      # Real Payload instances on SQLite, which runs every operation without a
+      # transaction. The postgres and mongodb jobs below run the same tests.
+      - name: Test (database, SQLite)
+        run: pnpm test:db
+
       - name: Build
         run: pnpm build
 
@@ -53,3 +62,94 @@ jobs:
       # source is compiled by Next.js, so build it to keep the playground working.
       - name: Build dev app
         run: pnpm dev:build
+
+  # The database tests on Postgres, where every Local API operation runs in a
+  # transaction. Two runs claiming the same email wait on each other's row lock
+  # here instead of interleaving, and it is one of the two databases on which
+  # a rolled-back transaction can be tested at all.
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test (database, Postgres)
+        run: pnpm test:db
+        env:
+          DATABASE_ADAPTER: postgres
+          DATABASE_URI: postgres://postgres:postgres@127.0.0.1:5432/postgres
+
+  # The database tests on a MongoDB replica set. A replica set is what makes
+  # Payload's MongoDB adapter use transactions, and MongoDB answers two
+  # transactions writing the same document with a write conflict instead of
+  # making one wait, so concurrent claims behave differently here than on the
+  # SQL databases.
+  mongodb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Not a service container: the server has to be started with --replSet,
+      # which a service's options cannot pass to the image's command. The
+      # member is registered as 127.0.0.1:27017, the address the tests reach
+      # it at, because the driver connects to the members the set reports.
+      - name: Start a MongoDB replica set
+        run: |
+          docker run -d --name mongodb -p 127.0.0.1:27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          for attempt in $(seq 1 60); do
+            if docker exec mongodb mongosh --quiet --eval '
+              try { rs.status() } catch (error) { rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] }) }
+              if (!db.hello().isWritablePrimary) { quit(1) }
+            ' > /dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "MongoDB did not become the primary of its replica set" >&2
+          docker logs mongodb | tail -n 50 >&2
+          exit 1
+
+      - name: Test (database, MongoDB)
+        run: pnpm test:db
+        env:
+          DATABASE_ADAPTER: mongodb
+          # `replicaSet` is required: without it the adapter turns
+          # transactions off, whatever the server supports.
+          DATABASE_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0

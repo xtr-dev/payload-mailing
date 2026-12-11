@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 
+import { collectionsOfUnsupportedAdapter } from '../../tests/unsupportedAdapter.js'
 import { MailingService } from './MailingService.js'
 
 // README.md documents `defaultFrom`/`defaultFromName` as the sender used when
@@ -8,6 +9,9 @@ import { MailingService } from './MailingService.js'
 // that skips it (empty From, or bypassing the configured address) is caught.
 const stubPayload = () =>
   ({
+    // An adapter without an atomic claim: the service falls back to the
+    // guarded `update` these tests observe (see collectionsOfUnsupportedAdapter).
+    collections: collectionsOfUnsupportedAdapter,
     db: {},
     email: { sendEmail: vi.fn().mockResolvedValue(undefined) },
     findByID: vi.fn(),

@@ -113,6 +113,13 @@ export async function ensureEmailJob(
   payload: Payload,
   emailId: number | string,
   options?: {
+    /**
+     * The email's current `attempts` count. The queued job sends the email
+     * only while the count is still this one (see `processEmailById`), and an
+     * existing job that was queued for another count is not reused, because
+     * that job will not send the email as it is now.
+     */
+    attempts?: number
     queueName?: string
     scheduledAt?: Date | string
   }
@@ -131,7 +138,20 @@ export async function ensureEmailJob(
   // duplicate-prevention mechanism, since there is no DB uniqueness constraint
   // to fall back on. It is not race-free (see the function doc comment), but it
   // prevents duplicates for the common sequential case.
-  const preExistingJobs = await findExistingJobs(payload, normalizedEmailId)
+  const expectedAttempts = options?.attempts
+  // A job without a count in its input sends the email whatever its count is,
+  // so it always counts as a job for this email.
+  const servesThisAttempt = (job: any): boolean =>
+    expectedAttempts === undefined ||
+    typeof job?.input?.attempts !== 'number' ||
+    job.input.attempts === expectedAttempts
+  const findUsableJobs = async () => {
+    const { docs } = await findExistingJobs(payload, normalizedEmailId)
+    const usable = docs.filter(servesThisAttempt)
+    return { docs: usable, totalDocs: usable.length }
+  }
+
+  const preExistingJobs = await findUsableJobs()
   if (preExistingJobs.totalDocs > 0) {
     logger.debug(`Using existing jobs for email ${normalizedEmailId}: ${preExistingJobs.docs.map(j => j.id).join(', ')}`)
     return {
@@ -143,6 +163,7 @@ export async function ensureEmailJob(
   try {
     const job = await payload.jobs.queue({
       input: {
+        ...(expectedAttempts === undefined ? {} : { attempts: expectedAttempts }),
         emailId: normalizedEmailId
       },
       queue: queueName,
@@ -162,7 +183,7 @@ export async function ensureEmailJob(
     // pre-check above and created a job in the meantime, re-query and return it
     // instead of propagating the error. This narrows (but does not close) the
     // race window left open by the absence of a DB uniqueness constraint.
-    const existingJobs = await findExistingJobs(payload, normalizedEmailId)
+    const existingJobs = await findUsableJobs()
 
     if (existingJobs.totalDocs > 0) {
       logger.debug(`Using existing jobs for email ${normalizedEmailId}: ${existingJobs.docs.map(j => j.id).join(', ')}`)

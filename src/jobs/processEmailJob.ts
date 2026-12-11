@@ -7,6 +7,14 @@ import { processEmailById } from '../utils/emailProcessor.js'
  */
 export interface ProcessEmailJobInput {
   /**
+   * The email's `attempts` count when this job was queued. The job sends the
+   * email only while the count is still this one, so a job left over from an
+   * attempt that another run has already made does nothing. Jobs queued
+   * without it (by an earlier version of the plugin, or by host code) send the
+   * email whenever it is `pending`.
+   */
+  attempts?: null | number
+  /**
    * The ID of the email to process
    */
   emailId: number | string
@@ -19,7 +27,7 @@ export const processEmailJob = {
   slug: 'process-email',
   handler: async ({ input, req }: { input: ProcessEmailJobInput; req: PayloadRequest }) => {
     const payload = (req as any).payload
-    const { emailId } = input
+    const { attempts, emailId } = input
 
     if (!emailId) {
       throw new Error('Email ID is required for processing')
@@ -27,7 +35,9 @@ export const processEmailJob = {
 
     try {
       // Process the individual email
-      await processEmailById(payload, String(emailId))
+      await processEmailById(payload, String(emailId), {
+        expectedAttempts: typeof attempts === 'number' ? attempts : undefined,
+      })
 
       return {
         output: {
@@ -50,6 +60,14 @@ export const processEmailJob = {
       },
       label: 'Email ID',
       required: true
+    },
+    {
+      name: 'attempts',
+      type: 'number' as const,
+      admin: {
+        description: 'Send only while the email still has this number of attempts (set by the plugin; leave empty to send whenever the email is pending)'
+      },
+      label: 'Expected attempts'
     }
   ],
   label: 'Process Individual Email',

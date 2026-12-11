@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 
+import { collectionsOfUnsupportedAdapter } from '../../tests/unsupportedAdapter.js'
 import { MailingService } from './MailingService.js'
 
 describe('processEmails', () => {
@@ -25,7 +26,7 @@ describe('processEmails', () => {
       .mockResolvedValue({ docs: [] })
     const update = vi.fn().mockResolvedValue({ docs: [stale] })
     const service = new MailingService(
-      { db: {}, email: {}, find, update } as never,
+      { collections: collectionsOfUnsupportedAdapter, db: {}, email: {}, find, update } as never,
       { processingTimeout: 60000, retryAttempts: 3 } as never,
     )
 

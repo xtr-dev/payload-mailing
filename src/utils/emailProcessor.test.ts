@@ -78,7 +78,17 @@ describe('processEmailById', () => {
     await processEmailById(payload, '42')
 
     expect(processEmailItem).toHaveBeenCalledOnce()
-    expect(processEmailItem).toHaveBeenCalledWith('42')
+    // No expected attempt count: the email is sent whenever it is pending.
+    expect(processEmailItem).toHaveBeenCalledWith('42', 'pending', undefined)
+  })
+
+  test('passes expectedAttempts on, so a job only sends the attempt it was queued for', async () => {
+    const processEmailItem = vi.fn().mockResolvedValue(undefined)
+    const payload = { mailing: { service: { processEmailItem } } } as never
+
+    await processEmailById(payload, '42', { expectedAttempts: 2 })
+
+    expect(processEmailItem).toHaveBeenCalledWith('42', 'pending', 2)
   })
 })
 
