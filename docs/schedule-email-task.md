@@ -1,0 +1,53 @@
+# `ScheduleEmailTask`
+
+`ScheduleEmailTask` is a Payload task with the slug `schedule-email`. Its
+handler calls `sendEmail` with the task input. Use it when sending an email
+has to be a step in a Payload workflow or in an
+[`@xtr-dev/payload-automation`](https://github.com/xtr-dev/payload-automation)
+workflow, a plugin that runs workflows on collection events. Everywhere else,
+call `sendEmail` directly.
+
+The plugin does not register the task. Add it to your config:
+
+```typescript
+// payload.config.ts
+import { ScheduleEmailTask } from '@xtr-dev/payload-mailing/tasks'
+
+export default buildConfig({
+  jobs: { tasks: [ScheduleEmailTask] },
+  // ...
+})
+```
+
+```typescript
+// elsewhere, at runtime
+await payload.jobs.queue({
+  task: 'schedule-email',
+  input: { to: 'ada@example.com', templateSlug: 'welcome', templateVariables: { firstName: 'Ada' } },
+})
+```
+
+## Input
+
+| Field | Description |
+| --- | --- |
+| `to` | Required. One address or an array. |
+| `templateSlug`, `templateVariables` | Send from a stored template. |
+| `subject`, `html`, `text` | Send your own content. Used when `templateSlug` is empty. |
+| `cc`, `bcc`, `from`, `fromName`, `replyTo` | As in `sendEmail`'s `data`. |
+| `scheduledAt` | ISO date string. Earliest send time. |
+| `priority` | `'critical'` (stored as `1`), `'high'` (`3`), `'normal'` (`5`, the default) or `'low'` (`7`). See [priority](https://github.com/xtr-dev/payload-mailing#throughput-and-priority) for what the number does. |
+| `processImmediately` | Send within the task instead of queueing a `process-email` job. |
+
+## Output and errors
+
+On success the output has `emailId` and `status`.
+
+The task never fails. When `sendEmail` rejects the input, for example because
+the template slug does not exist, the job still completes and shows as
+succeeded in the jobs list. Its output then has `errorMessage` and no
+`emailId`. Check for `errorMessage` in the step that follows, or the failure
+goes unnoticed.
+
+When `processImmediately` is set and the delivery fails, the output has
+`emailId`, `status` (`pending` while a retry is queued) and `errorMessage`.
