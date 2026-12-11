@@ -51,7 +51,7 @@
     "mailing",
     "richtext"
   ],
-  "author": "XTR Development",
+  "author": "xtr.dev",
   "license": "MIT",
   "peerDependencies": {
     "@payloadcms/richtext-lexical": "^3.37.0",
