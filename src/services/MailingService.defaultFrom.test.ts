@@ -96,4 +96,39 @@ describe('processEmailItem — defaultFrom/defaultFromName', () => {
     expect(sent.from).not.toMatch(/[\r\n]/)
     expect(sent.from).toBe('"Ops  Team" <ops@example.com>')
   })
+
+  test('no from and no defaultFrom: the email adapter default sender is used', async () => {
+    const payload = stubPayload()
+    payload.email.defaultFromAddress = 'adapter@example.com'
+    payload.email.defaultFromName = 'Adapter'
+    payload.findByID.mockResolvedValue(baseEmail())
+    const svc = new MailingService(payload, {} as any)
+
+    await svc.processEmailItem('1', 'pending')
+
+    expect(payload.email.sendEmail.mock.calls[0][0].from).toBe('"Adapter" <adapter@example.com>')
+  })
+
+  test('the plugin defaultFromName goes with the adapter default address', async () => {
+    const payload = stubPayload()
+    payload.email.defaultFromAddress = 'adapter@example.com'
+    payload.email.defaultFromName = 'Adapter'
+    payload.findByID.mockResolvedValue(baseEmail())
+    const svc = new MailingService(payload, { defaultFromName: 'Shop' } as any)
+
+    await svc.processEmailItem('1', 'pending')
+
+    expect(payload.email.sendEmail.mock.calls[0][0].from).toBe('"Shop" <adapter@example.com>')
+  })
+
+  test('defaultFrom wins over the adapter default sender', async () => {
+    const payload = stubPayload()
+    payload.email.defaultFromAddress = 'adapter@example.com'
+    payload.findByID.mockResolvedValue(baseEmail())
+    const svc = new MailingService(payload, { defaultFrom: 'ops@example.com' } as any)
+
+    await svc.processEmailItem('1', 'pending')
+
+    expect(payload.email.sendEmail.mock.calls[0][0].from).toBe('ops@example.com')
+  })
 })

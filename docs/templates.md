@@ -63,12 +63,10 @@ Use `| raw` only on values your own code produced. Text that an editor types
 in the content field is always escaped, so an editor cannot add HTML tags by
 typing them. LiquidJS `{% echo value %}` is escaped like `{{ value }}`.
 
-The subject is stored and handed to the email adapter as rendered, line
-breaks included. `@payloadcms/email-nodemailer` replaces line breaks in a
-subject with spaces, so a value cannot add headers there (checked against an
-SMTP server with version 3.94.2). Other adapters were not checked. If you use
-one, remove line breaks from user input before passing it as a subject
-variable: `name.replace(/[\r\n]+/g, ' ')`.
+The subject is stored as rendered, line breaks included. When the email is
+handed to the email adapter, line breaks in the subject are replaced with
+spaces, so a value cannot add headers to the message whichever adapter you
+use.
 
 When a variable holds markup, give the two parts different values with
 `perPart`. The subject uses the text value.

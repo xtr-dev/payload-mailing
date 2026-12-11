@@ -128,8 +128,9 @@ Four things in this config are easy to get wrong:
   sign-in links and other secrets, so grant access to staff only. See
   [Access and security](#access-and-security).
 - `defaultFrom` is the sender of every email that does not set its own `from`.
-  The plugin does not fall back to the adapter's `defaultFromAddress`. An
-  email without a sender fails with `Email from field is required`.
+  Without it the plugin uses the adapter's `defaultFromAddress` and
+  `defaultFromName`. An email with no sender at all fails with
+  `Email from field is required`.
 - Without `autoRun` or another job runner an email stays `pending`. A
   serverless host needs the [serverless setup](#recommended-production-setup).
 - `strictTemplates: true` rejects a send whose template has a syntax error.
@@ -229,8 +230,8 @@ Fields in `data`:
 | --- | --- | --- |
 | `to` | `string \| string[]` | Required. One address, a comma-separated string, or an array. |
 | `cc`, `bcc` | `string \| string[]` | Same forms as `to`. |
-| `from` | `string` | Sender address. Defaults to the plugin's `defaultFrom`. |
-| `fromName` | `string` | Sender display name. Only used together with `from`. An email without `from` gets `defaultFrom` and `defaultFromName`. Line breaks become spaces and control characters are removed. |
+| `from` | `string` | Sender address. Defaults to the plugin's `defaultFrom`, and without that to the email adapter's `defaultFromAddress`. |
+| `fromName` | `string` | Sender display name. Only used together with `from`. An email without `from` gets the default sender and its name. Line breaks become spaces and control characters are removed. |
 | `replyTo` | `string` | One reply-to address. |
 | `subject`, `html` | `string` | Both required when you send without a template. |
 | `text` | `string` | Plain-text body. Without a template it is not derived from `html`: an email sent without `text` has no text part. |
@@ -316,7 +317,7 @@ What happens to a variable's value depends on where it lands:
 | --- | --- |
 | HTML body | HTML-escaped. `{{ value \| raw }}` inserts it as markup, so use that only for values your own code produced. |
 | Plain-text body | Inserted as is. |
-| Subject | Inserted as is, line breaks included. `@payloadcms/email-nodemailer` turns them into spaces. With another adapter, remove line breaks from user input yourself. |
+| Subject | Inserted as is. The stored subject keeps line breaks, and they become spaces when the email is handed to the adapter, so a value cannot add headers. |
 | Link URL, such as `{{resetUrl}}` | HTML-escaped, but the scheme is not checked. Pass only URLs you built, or check the scheme first. Do not pass the result of `safeUrl`, which would be escaped twice. |
 
 [docs/templates.md](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md)
@@ -499,11 +500,8 @@ mailingPlugin({
 })
 ```
 
-A renamed collection cannot get access rules through this option. The string
-form takes no `access`, and a `slug` key in the object form breaks sending.
-To do both, rename with the string form and grant access from a small plugin
-of your own, as shown under
-[the `collections` option](https://github.com/xtr-dev/payload-mailing/blob/main/docs/reference.md#the-collections-option).
+To rename a collection and override it at once, give the object a `slug`:
+`emails: { slug: 'outbox', access: { read: isStaff } }`.
 
 ## Recipes
 
@@ -547,11 +545,11 @@ has all of them, and every export of the package.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `defaultFrom` | `string` | none | Sender address for emails without `from`. Set it unless every send passes its own `from`. |
-| `defaultFromName` | `string` | none | Display name used with `defaultFrom`. |
+| `defaultFrom` | `string` | the adapter's `defaultFromAddress` | Sender address for emails without `from`. |
+| `defaultFromName` | `string` | the adapter's `defaultFromName`, when its address is used | Display name of the default sender. |
 | `collections` | `{ emails?, templates? }` | `'emails'`, `'email-templates'` | Rename or override the collections. See [Overriding the collections](#overriding-the-collections). |
 | `queue` | `string` | `'default'` | Job queue for `process-email` jobs. |
-| `retryAttempts` | `number` | `3` | Total send attempts per email, the first one included. `1` means no retry. `0` is treated as `3`. |
+| `retryAttempts` | `number` | `3` | Total send attempts per email, the first one included. `1` means no retry, and so does `0`. |
 | `retryDelay` | `number` (ms) | `300000` | Wait after a failed attempt before the next one. |
 | `processingTimeout` | `number` (ms) | `900000` | How long an email may stay `processing` before the sweep releases it. |
 | `strictTemplates` | `boolean` | `false` | Reject a send whose template does not render, instead of sending it with the broken tags visible. Set it to `true`. |

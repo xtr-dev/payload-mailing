@@ -55,4 +55,21 @@ describe('collection slug configuration', () => {
       relationTo: 'custom-templates',
     })
   })
+
+  it('registers the collections under the slug of an override object, and tells the service the same slug', async () => {
+    const config = buildPlugin({
+      collections: {
+        emails: { slug: 'outbox' },
+        templates: { slug: 'mail-templates' },
+      },
+    })
+
+    expect(config.collections?.map(({ slug }) => slug)).toEqual(['mail-templates', 'outbox'])
+    const emails = config.collections?.find(({ slug }) => slug === 'outbox')
+    expect(findField(emails?.fields || [], 'template')).toMatchObject({ relationTo: 'mail-templates' })
+
+    const payload = { db: {}, email: {} } as any
+    await config.onInit!(payload)
+    expect(payload.mailing.collections).toEqual({ emails: 'outbox', templates: 'mail-templates' })
+  })
 })
