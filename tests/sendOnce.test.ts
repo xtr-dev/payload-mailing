@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
 import type { TestApp } from './helpers.js'
 
-import { processEmails, sendEmail } from '../src/index.js'
+import { processEmails, retryFailedEmails, sendEmail } from '../src/index.js'
 import { jobsOfEmail, startApp } from './helpers.js'
 
 let app: TestApp
@@ -146,6 +146,35 @@ describe('an email is sent at most once', () => {
     const stored = await payload.findByID({ id: email.id, collection: 'emails' })
     expect(stored).toMatchObject({ attempts: 1, status: 'sent' })
     expect(stored.to).toEqual(['one@example.com', 'two@example.com'])
+  })
+
+  test('overlapping sweeps queue one retry job for an abandoned claim, and it is sent once', async () => {
+    const email = await queueEmail('swept')
+    await payload.update({
+      id: email.id,
+      collection: 'emails',
+      data: { lastAttemptAt: new Date(Date.now() - 3_600_000).toISOString(), status: 'processing' },
+    })
+
+    // The sweep releases stuck emails but does not send pending ones itself.
+    const sweep = () => retryFailedEmails(payload, { onlyWithAttemptsLeft: true })
+    await Promise.all([sweep(), sweep(), sweep()])
+
+    expect(await payload.findByID({ id: email.id, collection: 'emails' })).toMatchObject({
+      attempts: 1,
+      status: 'pending',
+    })
+    const jobs = await jobsOfEmail(payload, email.id)
+    expect(jobs.filter((job) => (job.input as { attempts?: number }).attempts === 1)).toHaveLength(1)
+    expect(deliveriesOf('swept')).toHaveLength(0)
+
+    await payload.jobs.run({ limit: 20 })
+
+    expect(deliveriesOf('swept')).toHaveLength(1)
+    expect(await payload.findByID({ id: email.id, collection: 'emails' })).toMatchObject({
+      attempts: 1,
+      status: 'sent',
+    })
   })
 
   test('a claim younger than processingTimeout is left alone', async () => {
