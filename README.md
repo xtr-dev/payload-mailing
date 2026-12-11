@@ -1,4 +1,4 @@
-# @xtr-dev/payload-mailing
+# Payload Mailing
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/xtr-dev/payload-mailing/main/.github/assets/logo.svg" width="96" height="96" alt="">
