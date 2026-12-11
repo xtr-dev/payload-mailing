@@ -3,6 +3,93 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.10.1",
+      "date": "2026-12-11",
+      "commit": "01d1381",
+      "breaking": false,
+      "groups": {
+        "fixes": [
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "refuse drafts on the emails collection at startup, with @xtr-dev/payload-tx ^0.2.0 (#185)",
+            "commit": "1c72d0f",
+            "hash": "1c72d0fc8add72fbf06b0d84671378db3c47b2a2",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-Authored-By",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          }
+        ],
+        "other": [
+          {
+            "type": "chore",
+            "scope": null,
+            "description": "name the package author xtr.dev (#189)",
+            "commit": "01d1381",
+            "hash": "01d1381c8d843e00b0753b2f7cd3f429cc4d19cb",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-authored-by",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          },
+          {
+            "type": "chore",
+            "scope": null,
+            "description": "add the MIT LICENSE file, copyright xtr.dev (#188)",
+            "commit": "9a5a7d4",
+            "hash": "9a5a7d4ad4391c3dbbb5300023c4e3283bc125a1",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-authored-by",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          },
+          {
+            "type": "docs",
+            "scope": null,
+            "description": "title the README \"Payload Mailing\" (#187)",
+            "commit": "d3d2a3a",
+            "hash": "d3d2a3aca52213428b3a07ce42665ae901230245",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-authored-by",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          },
+          {
+            "type": "docs",
+            "scope": null,
+            "description": "README logo, badges and screenshots (#186)",
+            "commit": "03ef5f2",
+            "hash": "03ef5f223676143d41e7c48e70792bfb78c1a8e8",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-authored-by",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "version": "0.10.0",
       "date": "2026-12-11",
       "commit": "0d5455b",

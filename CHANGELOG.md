@@ -2,6 +2,17 @@
 
 Releases up to v0.6.0, and notes written before the switch to generated changelogs, are in [changelog/HISTORY.md](changelog/HISTORY.md).
 
+## [0.10.1](https://github.com/xtr-dev/payload-mailing/compare/v0.10.0...v0.10.1) - 2026-12-11
+
+### Fixes
+- refuse drafts on the emails collection at startup, with @xtr-dev/payload-tx ^0.2.0 ([#185](https://github.com/xtr-dev/payload-mailing/issues/185)) ([1c72d0f](https://github.com/xtr-dev/payload-mailing/commit/1c72d0fc8add72fbf06b0d84671378db3c47b2a2))
+
+### Other
+- name the package author xtr.dev ([#189](https://github.com/xtr-dev/payload-mailing/issues/189)) ([01d1381](https://github.com/xtr-dev/payload-mailing/commit/01d1381c8d843e00b0753b2f7cd3f429cc4d19cb))
+- add the MIT LICENSE file, copyright xtr.dev ([#188](https://github.com/xtr-dev/payload-mailing/issues/188)) ([9a5a7d4](https://github.com/xtr-dev/payload-mailing/commit/9a5a7d4ad4391c3dbbb5300023c4e3283bc125a1))
+- title the README "Payload Mailing" ([#187](https://github.com/xtr-dev/payload-mailing/issues/187)) ([d3d2a3a](https://github.com/xtr-dev/payload-mailing/commit/d3d2a3aca52213428b3a07ce42665ae901230245))
+- README logo, badges and screenshots ([#186](https://github.com/xtr-dev/payload-mailing/issues/186)) ([03ef5f2](https://github.com/xtr-dev/payload-mailing/commit/03ef5f223676143d41e7c48e70792bfb78c1a8e8))
+
 ## [0.10.0](https://github.com/xtr-dev/payload-mailing/compare/v0.9.0...v0.10.0) - 2026-12-11
 
 ### Features
