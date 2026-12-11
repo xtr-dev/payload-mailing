@@ -1,4 +1,6 @@
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
+
+import { deferUntilCommitted } from '@xtr-dev/payload-tx'
 
 import type { BaseEmailDocument } from './types/index.js'
 
@@ -60,6 +62,24 @@ export interface SendEmailOptions<T extends BaseEmailDocument = BaseEmailDocumen
   data?: SendEmailData<T>
   processImmediately?: boolean // if true, creates job and processes it immediately
   queue?: string // queue name for the job, defaults to mailing config queue
+  /**
+   * The request of the operation this send belongs to, typically the `req` a
+   * hook received. The email and its send job are then written in that
+   * request's database transaction: they are stored when it commits and gone
+   * when it rolls back, and nothing is sent before the commit.
+   *
+   * With `processImmediately` inside an open transaction, the send cannot
+   * happen before `sendEmail` returns, because the email is not stored yet.
+   * It runs right after the commit instead (the operation that owns the
+   * transaction returns once the send has been tried), `sendEmail` resolves
+   * with the `pending` email, and a failed delivery is logged and retried like
+   * any other instead of thrown as an `ImmediateProcessingError`.
+   *
+   * On a database without transactions (SQLite by default, MongoDB without a
+   * replica set), and for a request that is not in a transaction, `req` makes
+   * no difference to when the email is stored or sent.
+   */
+  req?: PayloadRequest
   // Template-based email
   template?: {
     slug: string
@@ -186,11 +206,42 @@ export const sendEmail = async <TEmail extends BaseEmailDocument = BaseEmailDocu
     createContext.emailQueueName = options.queue
   }
 
+  const { req } = options
+  // Context keys the caller's request already had under the names used here,
+  // to put back after the create (see below).
+  const callerContext = req?.context as Record<string, unknown> | undefined
+  const callerContextBefore = {
+    emailJobIds: callerContext?.emailJobIds,
+    emailQueueName: callerContext?.emailQueueName,
+  }
+
   const email = await payload.create({
     collection: collectionSlug,
     context: createContext,
-    data: emailData
+    data: emailData,
+    // Only present when the caller gave a request, so the create joins that
+    // request's transaction. Without it Payload runs the create on its own.
+    ...(req ? { req } : {}),
   })
+
+  let handedOffJobIds = createContext.emailJobIds
+  if (req) {
+    // Payload merges the context passed above into the caller's request, where
+    // the hook then also leaves the job IDs. Take the IDs from there, and
+    // remove both keys again: the request goes on to other operations, and a
+    // later email created with it must not inherit this send's queue or jobs.
+    const merged = req.context as Record<string, unknown> | undefined
+    if (merged) {
+      handedOffJobIds = handedOffJobIds ?? (merged.emailJobIds as typeof handedOffJobIds)
+      for (const key of ['emailJobIds', 'emailQueueName'] as const) {
+        if (callerContextBefore[key] === undefined) {
+          delete merged[key]
+        } else {
+          merged[key] = callerContextBefore[key]
+        }
+      }
+    }
+  }
 
   if (!email || typeof email !== 'object' || !email.id) {
     throw new Error('Failed to create email: invalid response from database')
@@ -203,72 +254,120 @@ export const sendEmail = async <TEmail extends BaseEmailDocument = BaseEmailDocu
       throw new Error('PayloadCMS jobs not configured - cannot process email immediately')
     }
 
-    // Resolve the processing job without polling. The job is queued
-    // synchronously while `payload.create` runs its afterChange hook, which hands
-    // the job ID(s) back through the shared request context — so the ID is
-    // already available here. If the context is empty (e.g. a custom email
-    // collection that doesn't run the plugin's hook, or an email created in a
-    // non-pending status), queue the job directly; `ensureEmailJob` returns the
-    // new job ID without any lookup. Both paths obtain the ID from the queue
-    // operation itself rather than querying for it, which also avoids the
-    // payload-jobs `input.emailId` lookup that some database adapters can't run.
-    const handedOffJobIds = createContext.emailJobIds
-    let jobId = Array.isArray(handedOffJobIds) && handedOffJobIds.length > 0
-      ? String(handedOffJobIds[0])
-      : undefined
+    /**
+     * Runs the email's job in this process and resolves with the email as it
+     * is afterwards, or throws an ImmediateProcessingError. Must only be called
+     * once the email is stored where other connections can see it.
+     */
+    const processNow = async (): Promise<TEmail> => {
+      // Resolve the processing job without polling. The job is queued
+      // synchronously while `payload.create` runs its afterChange hook, which hands
+      // the job ID(s) back through the shared request context — so the ID is
+      // already available here. If the context is empty (e.g. a custom email
+      // collection that doesn't run the plugin's hook, or an email created in a
+      // non-pending status), queue the job directly; `ensureEmailJob` returns the
+      // new job ID without any lookup. Both paths obtain the ID from the queue
+      // operation itself rather than querying for it, which also avoids the
+      // payload-jobs `input.emailId` lookup that some database adapters can't run.
+      let jobId = Array.isArray(handedOffJobIds) && handedOffJobIds.length > 0
+        ? String(handedOffJobIds[0])
+        : undefined
 
-    if (!jobId) {
-      const { jobIds } = await ensureEmailJob(payload, email.id, {
-        queueName: options.queue,
-        scheduledAt: emailData.scheduledAt as Date | string | undefined,
-      })
-      jobId = String(jobIds[0])
-    }
+      if (!jobId) {
+        const { jobIds } = await ensureEmailJob(payload, email.id, {
+          queueName: options.queue,
+          scheduledAt: emailData.scheduledAt as Date | string | undefined,
+        })
+        jobId = String(jobIds[0])
+      }
 
-    try {
-      await processJobById(payload, jobId)
-    } catch (error) {
-      logger.error(`Failed to process email ${email.id} immediately:`, error)
-      throw new ImmediateProcessingError(email as TEmail, jobId, error)
-    }
+      try {
+        await processJobById(payload, jobId)
+      } catch (error) {
+        logger.error(`Failed to process email ${email.id} immediately:`, error)
+        throw new ImmediateProcessingError(email as TEmail, jobId, error)
+      }
 
-    // A resolved job run does not mean the email went out: Payload records a
-    // failing task on the job instead of rejecting, and the mailing service
-    // turns a delivery error into a `pending` email with a delayed retry job.
-    // The email's own status is the only reliable outcome, so read it back.
-    let processed: TEmail
-    try {
-      processed = await payload.findByID({
-        id: email.id,
-        collection: collectionSlug,
-      }) as TEmail
-    } catch (error) {
-      logger.error(`Could not confirm that email ${email.id} was sent immediately:`, error)
-      throw new ImmediateProcessingError(email as TEmail, jobId, error)
-    }
+      // A resolved job run does not mean the email went out: Payload records a
+      // failing task on the job instead of rejecting, and the mailing service
+      // turns a delivery error into a `pending` email with a delayed retry job.
+      // The email's own status is the only reliable outcome, so read it back.
+      let processed: TEmail
+      try {
+        processed = await payload.findByID({
+          id: email.id,
+          collection: collectionSlug,
+        }) as TEmail
+      } catch (error) {
+        logger.error(`Could not confirm that email ${email.id} was sent immediately:`, error)
+        throw new ImmediateProcessingError(email as TEmail, jobId, error)
+      }
 
-    // An email scheduled for later keeps its job waiting until `scheduledAt`
-    // (the job runner skips a job whose `waitUntil` is in the future), so the
-    // inline run leaves it untouched. That is the requested outcome, not a
-    // failed send.
-    const scheduledFor = processed.scheduledAt ? new Date(processed.scheduledAt).getTime() : NaN
-    if (processed.status === 'pending' && !processed.attempts && scheduledFor > Date.now()) {
-      logger.debug(`Email ${email.id} is scheduled for ${String(processed.scheduledAt)}; not sent immediately`)
+      // An email scheduled for later keeps its job waiting until `scheduledAt`
+      // (the job runner skips a job whose `waitUntil` is in the future), so the
+      // inline run leaves it untouched. That is the requested outcome, not a
+      // failed send.
+      const scheduledFor = processed.scheduledAt ? new Date(processed.scheduledAt).getTime() : NaN
+      if (processed.status === 'pending' && !processed.attempts && scheduledFor > Date.now()) {
+        logger.debug(`Email ${email.id} is scheduled for ${String(processed.scheduledAt)}; not sent immediately`)
+        return processed
+      }
+
+      if (processed.status !== 'sent') {
+        const reason = processed.error
+          ? processed.error
+          : `the email was not sent by the inline job run (status: ${processed.status})`
+        logger.error(`Email ${email.id} was not sent immediately: ${reason}`)
+        throw new ImmediateProcessingError(processed, jobId, new Error(reason))
+      }
+
+      logger.debug(`Successfully processed email ${email.id} immediately`)
+      // Return the email as it is after the send (`status: 'sent'`, `sentAt`)
+      // rather than the `pending` row from before the job ran.
       return processed
     }
 
-    if (processed.status !== 'sent') {
-      const reason = processed.error
-        ? processed.error
-        : `the email was not sent by the inline job run (status: ${processed.status})`
-      logger.error(`Email ${email.id} was not sent immediately: ${reason}`)
-      throw new ImmediateProcessingError(processed, jobId, new Error(reason))
+    if (!req) {
+      return processNow()
     }
 
-    logger.debug(`Successfully processed email ${email.id} immediately`)
-    // Return the email as it is after the send (`status: 'sent'`, `sentAt`)
-    // rather than the `pending` row from before the job ran.
-    return processed
+    // The caller's request may be in a transaction that is still open. The
+    // email and its job are then invisible to the job runner, and sending now
+    // would send an email that a rollback still removes. So the send waits for
+    // the commit, and is dropped with the email on a rollback.
+    const deferral = await deferUntilCommitted(payload, req, async () => {
+      try {
+        await processNow()
+      } catch (error) {
+        // Nobody is left to catch this: `sendEmail` returned before the commit.
+        // processNow has logged the cause, and the email is stored with its
+        // status, error and (when it has attempts left) a retry job.
+        if (!(error instanceof ImmediateProcessingError)) {
+          logger.error(`Failed to process email ${email.id} after its transaction committed:`, error)
+        }
+      }
+    })
+
+    if (deferral.status === 'no-transaction') {
+      // The request is not in a transaction (or the database has none), so the
+      // email is already stored: send it now, as without `req`.
+      return processNow()
+    }
+
+    if (deferral.status === 'transaction-ended') {
+      // The request still names a transaction that has been committed or
+      // rolled back, and which of the two is not known. Running the job here
+      // could be for an email that was never stored, so it is left to the job
+      // runner: if the email exists, so does its queued job.
+      logger.warn(
+        `Email ${email.id} was created with a request whose transaction has already ended; ` +
+        'it is not sent immediately and is left to its queued job',
+      )
+    }
+
+    // 'deferred' or 'transaction-ended': the email as it was created. Its
+    // outcome is on the stored document once the send has run.
+    return email as TEmail
   }
 
   return email as TEmail

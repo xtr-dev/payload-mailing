@@ -126,6 +126,18 @@ try {
 }
 ```
 
+Together with `req`, what happens depends on the request's transaction:
+
+| The request | What `sendEmail` does |
+| --- | --- |
+| is in an open transaction | Resolves with the `pending` email. The send runs right after the commit, in the same process, and the operation that owns the transaction returns once it has been tried. On a rollback nothing is sent. A failed delivery is logged and retried, not thrown. |
+| is in no transaction, or the database has none | Sends before returning, as without `req`. |
+| still names a transaction that has already ended | Resolves with the `pending` email and logs a warning. The email is not sent in this process. If it was stored, its queued job sends it, which needs a job runner. This happens when a request is kept and used after its operation finished. |
+
+The send after the commit is held in memory. If the process stops between the
+commit and the send, the email is `pending` with its job, and a job runner
+sends it.
+
 ## Exports
 
 From `@xtr-dev/payload-mailing`:
@@ -158,3 +170,5 @@ that calls `sendEmail` from a workflow. See
 [docs/schedule-email-task.md](https://github.com/xtr-dev/payload-mailing/blob/main/docs/schedule-email-task.md).
 The environment variable `PAYLOAD_MAILING_LOG_LEVEL` (default `info`) sets
 how much the plugin logs, for example `debug` or `error`.
+`PAYLOAD_TX_SILENCE_NO_TRANSACTIONS_WARNING` set to `true` or `1` silences
+the warning the plugin logs at startup on a database without transactions.

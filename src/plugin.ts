@@ -1,5 +1,7 @@
 import type {CollectionConfig, Config, Field} from 'payload'
 
+import { warnIfNoTransactions } from '@xtr-dev/payload-tx'
+
 import type { MailingContext, MailingPluginConfig } from './types/index.js'
 
 import Emails from './collections/Emails.js'
@@ -8,6 +10,7 @@ import { previewTemplateHandler } from './endpoints/previewTemplate.js'
 import { mailingJobs } from './jobs/index.js'
 import { MailingService } from './services/MailingService.js'
 import { validateFormattingOptions } from './utils/formatOptions.js'
+import { createContextLogger } from './utils/logger.js'
 
 
 export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Config): Config => {
@@ -135,6 +138,20 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
 
       if (pluginConfig.initOrder !== 'after' && config.onInit) {
         await config.onInit(payload)
+      }
+
+      // An email and its send job are two documents, and `sendEmail` with a
+      // `req` relies on the caller's transaction to undo both. Payload's
+      // adapters run without transactions silently (SQLite by default, MongoDB
+      // without a replica set), so the host is told once at startup. The check
+      // is only advice: when it cannot be made, the plugin starts as it would
+      // have without it.
+      try {
+        await warnIfNoTransactions(payload, { plugin: '@xtr-dev/payload-mailing' })
+      } catch (error) {
+        createContextLogger(payload, 'INIT').debug(
+          `Could not check whether the database has transactions: ${error instanceof Error ? error.message : String(error)}`,
+        )
       }
     },
   }

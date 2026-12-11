@@ -220,6 +220,7 @@ await sendEmail(payload, { data: { to: 'ada@example.com', subject: 'Hi', html: '
 | `data` | object | none | Fields of the `emails` document to create. See the next table. |
 | `processImmediately` | `boolean` | `false` | Send before returning instead of waiting for the job runner. If the delivery fails, `sendEmail` throws an `ImmediateProcessingError` and the email stays queued for a retry. See [synchronous sends](https://github.com/xtr-dev/payload-mailing/blob/main/docs/reference.md#synchronous-sends). |
 | `queue` | `string` | the plugin's `queue` | Job queue for this one email and its retries. Your job runner has to run that queue too. |
+| `req` | `PayloadRequest` | none | The request of the operation this send belongs to, such as the `req` a hook received. The email is then part of that request's database transaction. See [Sending from a hook](#sending-from-a-hook). |
 | `collectionSlug` | `string` | the configured emails collection | Collection to create the email in. Leave it out unless you keep a second collection with the same fields and hooks. |
 
 Fields in `data`:
@@ -244,7 +245,8 @@ added to the collection can be passed in `data` too, and
 ### Return value and errors
 
 `sendEmail` resolves with the created email document. Its `status` is
-`pending`, or `sent` after a `processImmediately` send.
+`pending`, or `sent` after a `processImmediately` send that was not held back
+for a transaction (see [Sending from a hook](#sending-from-a-hook)).
 
 It throws a plain `Error`, and creates no email, when `to` is missing, empty
 or holds an invalid address (`Invalid email addresses: ...`), when the
@@ -257,6 +259,44 @@ the Payload config. With `strictTemplates: true` it throws a
 A failed delivery does not make `sendEmail` throw, because the delivery
 happens later in a job. The email is retried, and the outcome is on the email
 document (`status`, `error`).
+
+### Sending from a hook
+
+A hook runs inside the database transaction of the operation that fired it.
+Pass the hook's `req` to make the email part of that transaction:
+
+```typescript
+const sendReceipt: CollectionAfterChangeHook = async ({ doc, req }) => {
+  await sendEmail(req.payload, {
+    template: { slug: 'receipt', variables: { order: doc } },
+    data: { to: doc.email },
+    req,
+  })
+  return doc
+}
+```
+
+The email and its job are stored when the operation commits and are gone when
+it rolls back, so nothing is sent for an order that was never stored, and no
+job runner sees the email before the commit.
+
+Without `req`, the email is stored and queued on its own, whatever happens to
+the operation around it. That is also what you get on a database without
+transactions (SQLite by default, MongoDB without a replica set), where `req`
+makes no difference. The plugin logs a warning once at startup on such a
+database. Set `PAYLOAD_TX_SILENCE_NO_TRANSACTIONS_WARNING=true` to silence it.
+
+With `req` and `processImmediately` inside an open transaction, the email
+cannot be sent before `sendEmail` returns, because it is not stored yet.
+`sendEmail` resolves with the `pending` email, and the send runs right after
+the commit, before the operation returns to its caller. A failed delivery is
+then logged and retried like any other. It is not thrown as an
+`ImmediateProcessingError`, and it does not fail the operation.
+
+If the job cannot be queued while the email is written in a transaction, the
+write fails, because the database has given up the transaction by then.
+Without a transaction, that failure is only logged and the email is stored
+without a job.
 
 ## Templates
 
@@ -485,9 +525,10 @@ has tested code for each of these.
 
 - **An email can be sent twice**, as described under
   [An email can be sent twice](#an-email-can-be-sent-twice).
-- **`sendEmail` runs outside your transaction.** It has no `req` argument, so
-  an email sent from a hook is created, and sent, even if the surrounding
-  operation rolls back afterwards.
+- **`sendEmail` runs outside your transaction unless you pass `req`.**
+  Without it, an email sent from a hook is created, and sent, even if the
+  surrounding operation rolls back afterwards. See
+  [Sending from a hook](#sending-from-a-hook).
 - **Changing `scheduledAt` on an existing email does not move its job.** The
   job runs at the time that was set when the email was created.
 - **`sent` means the adapter accepted the message.** There is no bounce,

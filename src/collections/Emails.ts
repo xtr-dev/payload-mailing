@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { hasActiveTransaction } from '@xtr-dev/payload-tx'
+
 import { getMailing, resolveID } from '../utils/helpers.js'
 import { SKIP_EMAIL_JOB_CONTEXT_KEY } from '../utils/jobContext.js'
 import { ensureEmailJob } from '../utils/jobScheduler.js'
@@ -280,6 +282,19 @@ const Emails: CollectionConfig = {
           return
         }
 
+        // Whether this write is part of an open database transaction, asked
+        // before the job is queued because a failed write ends the transaction
+        // and the answer would then be "no". A stub or third-party adapter the
+        // helper cannot inspect counts as "no transaction".
+        const contextAtStart = req.context
+
+        let inTransaction = false
+        try {
+          inTransaction = await hasActiveTransaction(req.payload, req)
+        } catch {
+          inTransaction = false
+        }
+
         try {
           // Ensure a job exists for this email
           // This function handles:
@@ -298,19 +313,43 @@ const Emails: CollectionConfig = {
             // sendEmail supplies a per-send queue override through the create
             // context. Direct creates retain ensureEmailJob's config fallback.
             queueName: (req.context as { emailQueueName?: string } | undefined)?.emailQueueName,
+            // The job is written in the transaction that writes the email, so
+            // the two are stored together or not at all. Queued on its own, the
+            // job would be committed first: a job runner could run it before
+            // the email is visible (it finds nothing to send and finishes, and
+            // the email is left without a job), and it would stay behind when
+            // the email is rolled back.
+            req,
             scheduledAt: doc.scheduledAt,
           })
 
           // Hand the queued job ID(s) back to the caller through the request
           // context. sendEmail's `processImmediately` path reads this to run the
           // job right away instead of polling for it to appear.
-          if (req.context && jobIds.length > 0) {
-            (req.context as { emailJobIds?: (number | string)[] }).emailJobIds = jobIds
+          //
+          // Payload replaces `req.context` with a copy whenever a nested Local
+          // API call is given the request, which the job lookup above does. The
+          // caller holds the object from before that call, so the IDs are
+          // written to both.
+          if (jobIds.length > 0) {
+            for (const context of new Set([contextAtStart, req.context])) {
+              if (context) {
+                (context as { emailJobIds?: (number | string)[] }).emailJobIds = jobIds
+              }
+            }
           }
         } catch (error) {
-          // Log error but don't throw - we don't want to fail the email operation
           const logger = createContextLogger(req.payload, 'EMAILS_HOOK')
           logger.error(`Failed to ensure job for email ${doc.id}:`, error)
+          // Without a transaction the email is stored whatever happens here, so
+          // the error is only logged and `processEmails()` can still send the
+          // email. Inside a transaction a failed write has already ended it
+          // (Payload rolls it back, and Postgres refuses further statements),
+          // so the email is not going to be stored either. Reporting success
+          // would hand the caller a document that does not exist.
+          if (inTransaction) {
+            throw error
+          }
         }
       }
     ]

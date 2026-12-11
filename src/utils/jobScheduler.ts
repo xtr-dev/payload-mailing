@@ -1,4 +1,4 @@
-import type { Payload, Where } from 'payload'
+import type { Payload, PayloadRequest, Where } from 'payload'
 
 import { createContextLogger } from './logger.js'
 
@@ -39,7 +39,14 @@ const MAX_RECENT_JOBS_SCANNED = 100
 export async function findEmailJobs(
   payload: Payload,
   emailId: number | string,
-  options: { includeFinished: boolean },
+  options: {
+    includeFinished: boolean
+    /**
+     * Read inside this request's transaction, so that jobs queued earlier in
+     * the same transaction are found although they are not committed yet.
+     */
+    req?: PayloadRequest
+  },
 ): Promise<{ docs: any[], totalDocs: number }> {
   const normalizedEmailId = String(emailId)
 
@@ -72,6 +79,7 @@ export async function findEmailJobs(
     limit: MAX_RECENT_JOBS_SCANNED,
     sort: '-createdAt',
     where,
+    ...(options.req ? { req: options.req } : {}),
   })
 
   const docs = result.docs.filter(
@@ -90,9 +98,10 @@ export async function findEmailJobs(
  */
 export async function findExistingJobs(
   payload: Payload,
-  emailId: number | string
+  emailId: number | string,
+  req?: PayloadRequest,
 ): Promise<{ docs: any[], totalDocs: number }> {
-  return findEmailJobs(payload, emailId, { includeFinished: false })
+  return findEmailJobs(payload, emailId, { includeFinished: false, req })
 }
 
 /**
@@ -108,6 +117,11 @@ export async function findExistingJobs(
  * sequential case and greatly narrows the race window, but cannot close it
  * entirely. The post-create catch block below provides best-effort cleanup by
  * returning any already-existing jobs instead of surfacing an error.
+ *
+ * With `options.req`, the lookup and the new job are part of that request's
+ * database transaction. The job then exists exactly when the transaction
+ * commits: a rollback removes it together with the email it was queued for,
+ * and no job runner can pick it up before the email is visible to it.
  */
 export async function ensureEmailJob(
   payload: Payload,
@@ -121,6 +135,8 @@ export async function ensureEmailJob(
      */
     attempts?: number
     queueName?: string
+    /** The request whose transaction the job is written in; see above. */
+    req?: PayloadRequest
     scheduledAt?: Date | string
   }
 ): Promise<{ created: boolean, jobIds: (number | string)[] }> {
@@ -146,7 +162,7 @@ export async function ensureEmailJob(
     typeof job?.input?.attempts !== 'number' ||
     job.input.attempts === expectedAttempts
   const findUsableJobs = async () => {
-    const { docs } = await findExistingJobs(payload, normalizedEmailId)
+    const { docs } = await findExistingJobs(payload, normalizedEmailId, options?.req)
     const usable = docs.filter(servesThisAttempt)
     return { docs: usable, totalDocs: usable.length }
   }
@@ -168,7 +184,8 @@ export async function ensureEmailJob(
       },
       queue: queueName,
       task: 'process-email',
-      waitUntil: options?.scheduledAt ? new Date(options.scheduledAt) : undefined
+      waitUntil: options?.scheduledAt ? new Date(options.scheduledAt) : undefined,
+      ...(options?.req ? { req: options.req } : {}),
     })
 
     logger.info(`Auto-scheduled processing job ${job.id} for email ${normalizedEmailId}`)

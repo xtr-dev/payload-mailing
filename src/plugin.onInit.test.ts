@@ -64,4 +64,17 @@ describe('onInit ordering (initOrder)', () => {
     await expect(built.onInit!(payload)).resolves.not.toThrow()
     expect(payload.mailing).toBeDefined()
   })
+
+  it('starts when the check for database transactions fails', async () => {
+    const built = mailingPlugin({} as never)({ collections: [] } as unknown as Config)
+    // What an unreachable database does to the check: opening a transaction rejects.
+    const payload = {
+      db: { beginTransaction: vi.fn().mockRejectedValue(new Error('connection refused')) },
+      email: {},
+    } as any
+
+    await expect(built.onInit!(payload)).resolves.toBeUndefined()
+    expect(payload.db.beginTransaction).toHaveBeenCalled()
+    expect(payload.mailing).toBeDefined()
+  })
 })

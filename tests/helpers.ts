@@ -1,4 +1,4 @@
-import type { EmailAdapter, Payload, SendEmailOptions } from 'payload'
+import type { CollectionConfig, EmailAdapter, Payload, SendEmailOptions } from 'payload'
 
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { testDatabaseAdapter } from '@xtr-dev/payload-tx/testing'
@@ -26,6 +26,8 @@ export interface TestApp {
  * two runs racing for the same email overlap for certain instead of by luck.
  */
 export const startApp = async (options: {
+  /** Host collections next to the plugin's own. */
+  collections?: CollectionConfig[]
   /** Passed to `testDatabaseAdapter`, e.g. `{ transactions: false }`. */
   database?: Omit<Parameters<typeof testDatabaseAdapter>[0], 'name'>
   name: string
@@ -51,7 +53,7 @@ export const startApp = async (options: {
   })
 
   const config = buildConfig({
-    collections: [],
+    collections: options.collections ?? [],
     db: testDatabaseAdapter({ name: options.name, ...options.database }),
     editor: lexicalEditor(),
     email,
