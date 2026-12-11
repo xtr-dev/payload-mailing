@@ -2,6 +2,22 @@
 
 Releases up to v0.6.0, and notes written before the switch to generated changelogs, are in [changelog/HISTORY.md](changelog/HISTORY.md).
 
+## [0.10.0](https://github.com/xtr-dev/payload-mailing/compare/v0.9.0...v0.10.0) - 2026-12-11
+
+### Features
+- let sendEmail join the caller's transaction with a req option ([#181](https://github.com/xtr-dev/payload-mailing/issues/181)) ([c6ac512](https://github.com/xtr-dev/payload-mailing/commit/c6ac5128e44acdbe285c800ef5cf6ec496c7c8ba))
+
+### Fixes
+- never resend a delivered email, run hooks for stuck failures, refuse script link schemes, requeue pending emails without a job ([#184](https://github.com/xtr-dev/payload-mailing/issues/184)) ([0d5455b](https://github.com/xtr-dev/payload-mailing/commit/0d5455b5201b61415b2f5cc21713ffb47a855379))
+- adapter default sender, retryAttempts 0, single-line subjects, slug in collection overrides ([#182](https://github.com/xtr-dev/payload-mailing/issues/182)) ([e65c1fa](https://github.com/xtr-dev/payload-mailing/commit/e65c1fae82ff37a8453d1eeb0a8203962ffc118a))
+- send an email at most once when processing overlaps ([#179](https://github.com/xtr-dev/payload-mailing/issues/179)) ([993acd3](https://github.com/xtr-dev/payload-mailing/commit/993acd355caa21b06114bdda85c59adee59766f4))
+
+### Other
+- README third pass from the line-by-line review ([#183](https://github.com/xtr-dev/payload-mailing/issues/183)) ([33b4af0](https://github.com/xtr-dev/payload-mailing/commit/33b4af0a6a79c9cad71a74ccd75db9a9182a3a57))
+- shorten the README and add a production setup ([#180](https://github.com/xtr-dev/payload-mailing/issues/180)) ([fd0e67f](https://github.com/xtr-dev/payload-mailing/commit/fd0e67f80e760d789cabfb3398b9cc2df1670d16))
+- **readme:** rewrite around a working quick start ([#178](https://github.com/xtr-dev/payload-mailing/issues/178)) ([fd99952](https://github.com/xtr-dev/payload-mailing/commit/fd99952053e8897f89e946271eed740c2b28dc40))
+- **deps:** remove the unused @payloadcms/db-postgres devDependency ([#177](https://github.com/xtr-dev/payload-mailing/issues/177)) ([bd7b37c](https://github.com/xtr-dev/payload-mailing/commit/bd7b37cf5f91d81aff6f28c71578365e06739f73))
+
 ## [0.9.0](https://github.com/xtr-dev/payload-mailing/compare/v0.8.0...v0.9.0) - 2026-11-27
 
 ### Breaking

@@ -3,6 +3,135 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.10.0",
+      "date": "2026-12-11",
+      "commit": "0d5455b",
+      "breaking": false,
+      "groups": {
+        "features": [
+          {
+            "type": "feat",
+            "scope": null,
+            "description": "let sendEmail join the caller's transaction with a req option (#181)",
+            "commit": "c6ac512",
+            "hash": "c6ac5128e44acdbe285c800ef5cf6ec496c7c8ba",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-authored-by",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          }
+        ],
+        "fixes": [
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "never resend a delivered email, run hooks for stuck failures, refuse script link schemes, requeue pending emails without a job (#184)",
+            "commit": "0d5455b",
+            "hash": "0d5455b5201b61415b2f5cc21713ffb47a855379",
+            "author": "Bas",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "adapter default sender, retryAttempts 0, single-line subjects, slug in collection overrides (#182)",
+            "commit": "e65c1fa",
+            "hash": "e65c1fae82ff37a8453d1eeb0a8203962ffc118a",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-authored-by",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          },
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "send an email at most once when processing overlaps (#179)",
+            "commit": "993acd3",
+            "hash": "993acd355caa21b06114bdda85c59adee59766f4",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-authored-by",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          }
+        ],
+        "other": [
+          {
+            "type": "docs",
+            "scope": null,
+            "description": "README third pass from the line-by-line review (#183)",
+            "commit": "33b4af0",
+            "hash": "33b4af0a6a79c9cad71a74ccd75db9a9182a3a57",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-authored-by",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          },
+          {
+            "type": "docs",
+            "scope": null,
+            "description": "shorten the README and add a production setup (#180)",
+            "commit": "fd0e67f",
+            "hash": "fd0e67f80e760d789cabfb3398b9cc2df1670d16",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-authored-by",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          },
+          {
+            "type": "docs",
+            "scope": "readme",
+            "description": "rewrite around a working quick start (#178)",
+            "commit": "fd99952",
+            "hash": "fd99952053e8897f89e946271eed740c2b28dc40",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-authored-by",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          },
+          {
+            "type": "chore",
+            "scope": "deps",
+            "description": "remove the unused @payloadcms/db-postgres devDependency (#177)",
+            "commit": "bd7b37c",
+            "hash": "bd7b37cf5f91d81aff6f28c71578365e06739f73",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-authored-by",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "version": "0.9.0",
       "date": "2026-11-27",
       "commit": "d4624a5",
