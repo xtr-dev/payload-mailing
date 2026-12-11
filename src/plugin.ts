@@ -13,6 +13,41 @@ import { validateFormattingOptions } from './utils/formatOptions.js'
 import { resolveCollectionSlug } from './utils/helpers.js'
 import { createContextLogger } from './utils/logger.js'
 
+/**
+ * Throws when the emails collection has drafts (`versions.drafts`), which the
+ * plugin cannot work with.
+ *
+ * An email is claimed for a send attempt by a conditional write straight to
+ * the collection's table (`claimUpdate`), which is what lets one of several
+ * concurrent runs send it. With drafts, Payload reads a document at the start
+ * of every update from its latest version, which that write does not change,
+ * so the next update would put the old status back and a second run could
+ * claim and send the same email. `claimUpdate` refuses such a collection for
+ * that reason, but only when it is called, which is at the first send. This
+ * check reports the same problem when the app starts, where the host sees it
+ * before any email is queued.
+ *
+ * Versions without drafts are accepted: Payload then reads the collection's
+ * own table, and the claim is seen by every later read and update.
+ *
+ * `versions` is taken as it appears in a collection config before or after
+ * Payload sanitized it: `true` or an object without `drafts` means versions
+ * only, and `drafts` is `true` or an object of draft options when enabled.
+ */
+const assertEmailsCollectionHasNoDrafts = (slug: string, versions: unknown): void => {
+  const hasDrafts =
+    typeof versions === 'object' && versions !== null && Boolean((versions as { drafts?: unknown }).drafts)
+  if (!hasDrafts) {
+    return
+  }
+  throw new Error(
+    `@xtr-dev/payload-mailing: the emails collection "${slug}" has drafts enabled (versions.drafts), which is not supported. ` +
+      'The plugin claims an email for sending by writing its status straight to the database, and with drafts Payload ' +
+      'updates a document from its latest version, which that write does not change: the next update would undo the ' +
+      'claim and the email could be sent more than once. Remove `versions.drafts` from the emails collection ' +
+      '(the `collections.emails` option, or the plugin that adds it). Versions without drafts are supported.',
+  )
+}
 
 export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Config): Config => {
   const queueName = pluginConfig.queue || 'default'
@@ -91,6 +126,10 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
     }),
   } satisfies CollectionConfig
 
+  // Reported while the config is built, so that every way of starting the app
+  // (the server, a migration, `payload generate:types`) fails with the reason.
+  assertEmailsCollectionHasNoDrafts(emailsSlug, emailsCollection.versions)
+
   // Filter out any existing collections with the same slugs to prevent duplicates
   const existingCollections = (config.collections || []).filter(
     (collection) => collection.slug !== templatesSlug && collection.slug !== emailsSlug
@@ -119,6 +158,12 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
       ],
     },
     onInit: async (payload: any) => {
+      // A plugin listed after this one can still turn drafts on, which the
+      // check made while the config was built cannot see. Payload's final
+      // config for the collection can, and it is checked before anything else
+      // so that neither the host's onInit nor a send runs on such a collection.
+      assertEmailsCollectionHasNoDrafts(emailsSlug, payload.collections?.[emailsSlug]?.config?.versions)
+
       if (pluginConfig.initOrder === 'after' && config.onInit) {
         await config.onInit(payload)
       }

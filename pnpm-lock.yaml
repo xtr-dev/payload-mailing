@@ -12,8 +12,8 @@ importers:
   .:
     dependencies:
       '@xtr-dev/payload-tx':
-        specifier: ^0.1.1
-        version: 0.1.1(@payloadcms/db-mongodb@3.94.2(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3)))(@payloadcms/db-postgres@3.94.2(@libsql/client@0.14.0)(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3)))(@payloadcms/db-sqlite@3.94.2(@types/pg@8.20.0)(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3))(pg@8.20.0))(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3))
+        specifier: ^0.2.0
+        version: 0.2.0(@payloadcms/db-mongodb@3.94.2(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3)))(@payloadcms/db-postgres@3.94.2(@libsql/client@0.14.0)(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3)))(@payloadcms/db-sqlite@3.94.2(@types/pg@8.20.0)(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3))(pg@8.20.0))(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3))
     devDependencies:
       '@eslint/eslintrc':
         specifier: ^3.3.7
@@ -2416,8 +2416,8 @@ packages:
     resolution: {integrity: sha512-siPY6BD5dQ2SZPl3I0OZBHL27ZqZvLEosObsZRQ1NUB8qcxegwt0T9eKtV96JMFQpIz1elhkzqOg4c/Ri6Dp9A==}
     engines: {node: ^14.14.0 || >=16.0.0}
 
-  '@xtr-dev/payload-tx@0.1.1':
-    resolution: {integrity: sha512-Bq2p6Vjln4MJHQIRcKwsEJFcPsMsaMEAytLkWKvjP7Nd2KMtEmtkbOjMeyo0WCA/ituNUuP3h4n0zmt1pYSxrw==}
+  '@xtr-dev/payload-tx@0.2.0':
+    resolution: {integrity: sha512-+xBfqd+IVzS55Dspi/x3ZpKvYPCchY/A/4hsgPwHOE76GqJOQIDnGxAxf7ClELhgtlXY0bn7O2cDtti9fcTYUw==}
     engines: {node: ^18.20.2 || >=20.9.0, pnpm: ^9 || ^10}
     peerDependencies:
       '@payloadcms/db-mongodb': ^3.37.0
@@ -7974,7 +7974,7 @@ snapshots:
     dependencies:
       arch: 3.0.0
 
-  '@xtr-dev/payload-tx@0.1.1(@payloadcms/db-mongodb@3.94.2(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3)))(@payloadcms/db-postgres@3.94.2(@libsql/client@0.14.0)(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3)))(@payloadcms/db-sqlite@3.94.2(@types/pg@8.20.0)(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3))(pg@8.20.0))(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3))':
+  '@xtr-dev/payload-tx@0.2.0(@payloadcms/db-mongodb@3.94.2(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3)))(@payloadcms/db-postgres@3.94.2(@libsql/client@0.14.0)(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3)))(@payloadcms/db-sqlite@3.94.2(@types/pg@8.20.0)(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3))(pg@8.20.0))(payload@3.94.2(graphql@16.15.0)(typescript@5.9.3))':
     dependencies:
       payload: 3.94.2(graphql@16.15.0)(typescript@5.9.3)
       to-snake-case: 1.0.0
