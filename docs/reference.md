@@ -16,8 +16,8 @@ is sent from the email adapter's default sender.
 | `queue` | `string` | `'default'` | Job queue for `process-email` jobs. |
 | `retryAttempts` | `number` | `3` | Total send attempts per email, the first one included. `1` means no retry, and so does `0`. |
 | `retryDelay` | `number` (ms) | `300000` | Wait after a failed attempt before the next one. |
-| `processingTimeout` | `number` (ms) | `900000` | How long an email may stay `processing` before the sweep releases it. |
-| `strictTemplates` | `boolean` | `false` | Reject a send whose template does not render, instead of sending it with the broken tags visible. Set it to `true`. |
+| `processingTimeout` | `number` (ms) | `900000` | How long an email may stay `processing` before `retryFailedEmails` releases it. |
+| `strictTemplates` | `boolean` | `false` | Reject a send whose template does not render, instead of sending it with the broken tags visible. `false` is the default to stay compatible with earlier releases. Use `true` in a new project. |
 | `templateEngine` | `'liquidjs' \| 'mustache' \| 'simple'` | `'liquidjs'` | See [template engines](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#template-engines). |
 | `templateRenderer` | `(template, variables) => string \| Promise<string>` | none | Custom renderer. Replaces `templateEngine`. |
 | `layouts` | `{ [name]: { html: string; text?: string } }` | none | Wrappers around the template body. See [layouts](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#layouts). |
@@ -69,20 +69,32 @@ Spread the exported defaults to keep both:
 
 ```typescript
 import { Emails, mailingPlugin } from '@xtr-dev/payload-mailing'
+import type { CollectionAfterChangeHook } from 'payload'
+
+// Runs after every write to an email and reports one that just failed for
+// good. It must not throw: see the README section linked below.
+const reportFailure: CollectionAfterChangeHook = ({ doc, previousDoc, req }) => {
+  if (doc.status === 'failed' && previousDoc?.status !== 'failed') {
+    req.payload.logger.error(`Email ${doc.id} to ${doc.to.join(', ')} failed: ${doc.error}`)
+  }
+}
 
 mailingPlugin({
   collections: {
     emails: {
-      access: { read: isStaff },
+      access: { read: isStaff }, // isStaff: your own access function
       fields: [...Emails.fields, { name: 'orderId', type: 'text' }],
       hooks: {
         ...Emails.hooks,
-        afterChange: [...(Emails.hooks?.afterChange ?? []), myAfterChangeHook],
+        afterChange: [...(Emails.hooks?.afterChange ?? []), reportFailure],
       },
     },
   },
 })
 ```
+
+When your hook runs, and when it does not, is under
+[Collection overrides and status hooks](https://github.com/xtr-dev/payload-mailing#collection-overrides-and-status-hooks).
 
 **To rename a collection and override it at once**, give the object a `slug`.
 The plugin registers the collection under that slug and uses it for every
@@ -91,6 +103,21 @@ read and write:
 ```typescript
 mailingPlugin({ collections: { emails: { slug: 'outbox', access: { read: isStaff } } } })
 ```
+
+## Less common `sendEmail` options
+
+`collectionSlug` (`string`, default: the configured emails collection) is the
+collection the email is created in. Leave it out unless you keep a second
+collection with the plugin's `Emails.fields` and `Emails.hooks`.
+
+`data.priority` (`number`, default `5`, `1` is the most urgent) is described
+under [Throughput and priority](https://github.com/xtr-dev/payload-mailing#throughput-and-priority).
+
+When `sendEmail` is given a `req` that is in a transaction and the job cannot
+be queued, the write of the email fails, because the database has given up
+the transaction by then. Without a transaction that failure is only logged:
+the email is stored `pending` without a job, and `processAllEmails` still
+sends it.
 
 ## Synchronous sends
 
@@ -127,6 +154,21 @@ Together with `req`, what happens depends on the request's transaction:
 The send after the commit is held in memory. If the process stops between the
 commit and the send, the email is `pending` with its job, and a job runner
 sends it.
+
+## Jobs
+
+A `process-email` job sends only the attempt it was queued for. Its input
+holds the email's ID and the `attempts` count the email had when the job was
+queued, and the job does nothing when the count has changed since. So when
+`processEmails` makes an attempt while a job for the same email is still
+waiting, that job does not retry the email before `retryDelay` has passed. A
+`process-email` job that you queue yourself with only `emailId` in its input
+sends the email whenever it is `pending`.
+
+Payload's own endpoint, `GET /api/payload-jobs/run?queue=default`, runs the
+jobs but does not release emails stuck in `processing`. It only accepts a
+logged-in user, unless `jobs.access.run` in your Payload config returns
+`true` for the request.
 
 ## Exports
 
