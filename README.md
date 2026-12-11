@@ -1,11 +1,22 @@
 # @xtr-dev/payload-mailing
 
-[![npm version](https://img.shields.io/npm/v/@xtr-dev/payload-mailing.svg)](https://www.npmjs.com/package/@xtr-dev/payload-mailing)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/xtr-dev/payload-mailing/main/.github/assets/logo.svg" width="96" height="96" alt="">
+</p>
+<p align="center">
+  <a href="https://www.npmjs.com/package/@xtr-dev/payload-mailing"><img src="https://img.shields.io/npm/v/@xtr-dev/payload-mailing?style=flat" alt="npm version"></a>
+  <a href="https://github.com/xtr-dev/payload-mailing/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/xtr-dev/payload-mailing/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
+  <a href="https://payloadcms.com"><img src="https://img.shields.io/npm/dependency-version/@xtr-dev/payload-mailing/peer/payload?style=flat" alt="Supported Payload versions"></a>
+  <a href="https://github.com/xtr-dev/payload-mailing/blob/main/package.json"><img src="https://img.shields.io/npm/l/@xtr-dev/payload-mailing?style=flat" alt="Licence"></a>
+  <a href="https://xtr-dev.github.io/payload-plugins/mailing/"><img src="https://img.shields.io/badge/docs-xtr--dev.github.io-informational?style=flat" alt="Documentation"></a>
+</p>
 
 A PayloadCMS plugin for transactional email. Editors write email templates in
 the admin panel, your code sends them with one function call, and every email
 is stored in a collection with its status, so you can see what was sent, what
 failed and why.
+
+<p align="center"><img src="https://raw.githubusercontent.com/xtr-dev/payload-mailing/main/.github/assets/screenshots/emails-list.png" width="820" alt="The Emails list in the Payload admin panel, with one failed email, one pending email scheduled for later and four sent emails, each with its recipient and send time."></p>
 
 It sits on top of the [email adapter](https://payloadcms.com/docs/email/overview)
 you already configured for Payload and adds:
@@ -300,12 +311,16 @@ A template has a **Name**, a unique **Slug** that your code refers to, a
 **Subject**, rich-text **Content** that becomes an HTML body and a plain-text
 body, and an optional list of declared **Variables**.
 
+<p align="center"><img src="https://raw.githubusercontent.com/xtr-dev/payload-mailing/main/.github/assets/screenshots/template-editor.png" width="820" alt="A template in the admin panel: Name, Slug, a Subject containing {{siteName}} and {{firstName}}, and rich-text Content with a heading, a list and variables."></p>
+
 Write variables as `{{ name }}` in the subject, the content and link URLs.
 With LiquidJS, nested values (`{{ user.name }}`), `{% if %}`, `{% for %}` and
 filters work too. A variable that was not passed renders as an empty string,
 unless the template lists it under **Variables** as **Required**. Then
 `sendEmail` throws. Saving a template does not check its syntax. With
 `strictTemplates: true` the preview shows the error.
+
+<p align="center"><img src="https://raw.githubusercontent.com/xtr-dev/payload-mailing/main/.github/assets/screenshots/template-preview.png" width="820" alt="The preview below the template form: the subject and HTML body rendered with the sample variables, inside a layout with a coloured header."></p>
 
 What happens to a variable's value depends on where it lands:
 
