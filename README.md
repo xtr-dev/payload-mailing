@@ -46,7 +46,7 @@ await sendEmail(payload, {
 })
 ```
 
-> **v0.x** — minor versions may contain breaking changes until 1.0.
+> **v0.x** — minor versions may contain breaking changes until 1.0. See [UPGRADING.md](https://github.com/xtr-dev/payload-mailing/blob/main/UPGRADING.md).
 
 **Contents:** [Requirements](#requirements) · [Quick start](#quick-start) ·
 [Sending email](#sending-email) · [Templates](#templates) ·
@@ -610,12 +610,10 @@ has all of them, every export of the package, and the less common
 
 ## Upgrade notes
 
-The [changelog](https://github.com/xtr-dev/payload-mailing/blob/main/CHANGELOG.md)
-lists every release. The latest release with breaking changes is **0.9.0**:
-`sendEmail` with `processImmediately` throws an `ImmediateProcessingError`
-when the delivery failed (0.8 resolved), `processAllEmails` does not retry
-emails that used all their attempts (call `retryFailedEmails(payload)` for
-those), and `liquidjs` `^10.30.1` is required.
+[UPGRADING.md](https://github.com/xtr-dev/payload-mailing/blob/main/UPGRADING.md)
+says what to do for each version, with the one schema change (0.5.0). The
+[changelog](https://github.com/xtr-dev/payload-mailing/blob/main/CHANGELOG.md)
+lists every change. Both files are in the repository, not in the npm package.
 
 Issues and pull requests are welcome at the
 [repository](https://github.com/xtr-dev/payload-mailing). Local setup is in
