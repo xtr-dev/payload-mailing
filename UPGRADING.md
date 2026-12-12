@@ -9,7 +9,7 @@ Postgres and SQLite: run `payload migrate:create`, review the file, then
 `payload migrate`. In development with schema push, Payload applies the change
 on the next start. MongoDB needs nothing.
 
-## Unreleased
+## To 0.11.0
 
 No schema change. An app that does not use the new options only sees a
 change if it has hooks on the emails collection, described in
