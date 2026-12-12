@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vite
 
 import type { TestApp } from './helpers.js'
 
-import { Emails, processEmails, retryFailedEmails, sendEmail } from '../src/index.js'
+import { Emails, processEmailById, processEmails, retryFailedEmails, sendEmail } from '../src/index.js'
 import { jobsOfEmail, startApp } from './helpers.js'
 
 /** One status change of an email as the host's own afterChange hook saw it. */
@@ -92,6 +92,52 @@ describe.each([
 
   test('the database has transactions exactly when this run expects them', () =>
     expectTransactions(payload, transactions === false ? { transactions: false } : undefined))
+
+  test('the host hook sees a delivered email become `sent`, and not the claim before it', async () => {
+    await sendEmail(payload, { data: emailData('seen-sent') })
+
+    await processEmails(payload)
+
+    expect(seenOf('seen-sent')).toEqual([
+      { from: undefined, subject: 'seen-sent', to: 'pending' },
+      { from: 'processing', subject: 'seen-sent', to: 'sent' },
+    ])
+  })
+
+  test('the host hook runs twice for a failed attempt with attempts left: for the attempt count, then for `pending`', async () => {
+    const email = await sendEmail(payload, { data: emailData('seen-retry') })
+    host.seen.length = 0
+    app.setSendError(new Error('smtp down'))
+
+    await processEmailById(payload, String(email.id))
+
+    // The first run is the update that counts the attempt. It changes no
+    // status, so a hook that compares `doc.status` with `previousDoc.status`
+    // reacts once per failed attempt.
+    expect(seenOf('seen-retry')).toEqual([
+      { from: 'processing', subject: 'seen-retry', to: 'processing' },
+      { from: 'processing', subject: 'seen-retry', to: 'pending' },
+    ])
+  })
+
+  test('the host hook runs twice for a failed last attempt: for the attempt count, then for `failed`', async () => {
+    const email = await sendEmail(payload, { data: emailData('seen-failed') })
+    await payload.update({
+      id: email.id,
+      collection: 'emails',
+      context: { mailingSkipEmailJob: true },
+      data: { attempts: 2 },
+    })
+    host.seen.length = 0
+    app.setSendError(new Error('smtp down'))
+
+    await processEmailById(payload, String(email.id))
+
+    expect(seenOf('seen-failed')).toEqual([
+      { from: 'processing', subject: 'seen-failed', to: 'processing' },
+      { from: 'processing', subject: 'seen-failed', to: 'failed' },
+    ])
+  })
 
   test('a host hook that throws on `sent` does not make processEmails() send the email again', async () => {
     const email = await sendEmail(payload, { data: emailData('hook-throws-on-sent') })

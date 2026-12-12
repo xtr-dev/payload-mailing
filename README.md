@@ -543,15 +543,28 @@ start, for the reason given under [Limits](#limits). `versions` without
 drafts works.
 
 To react to a send or a failure, add your own `afterChange` hook to the
-emails collection that way. It runs when an email becomes `sent`, goes back
-to `pending` after a failed attempt, or becomes `failed` after its last
-attempt. That includes a stuck email that `retryFailedEmails` releases: your
-hook sees it go from `processing` to `pending`, or to `failed` when it has no
-attempts left. It should not throw. If it does, the plugin logs the error and
-records the status straight in the database, so the email is not sent again,
-but on a database with transactions whatever your hooks wrote for that
-change is rolled back. It does not run when an email is claimed (`pending` to
-`processing`), because that change is written straight to the database.
+emails collection that way. It runs once when the email is created, with
+status `pending`, and then for these updates:
+
+- A delivered email: once, from `processing` to `sent`.
+- A failed attempt: twice. The first run is the update that counts the
+  attempt, with `status: 'processing'` in both `doc` and `previousDoc`. The
+  second is from `processing` to `pending`, or to `failed` after the last
+  attempt.
+- A stuck email that `retryFailedEmails` or `processEmails` releases: once,
+  from `processing` to `pending`, or to `failed` when it has no attempts left.
+
+It does not run when an email is claimed (`pending` to `processing`), because
+that change is written straight to the database. To act once per change,
+compare the two statuses:
+`if (doc.status === 'failed' && previousDoc?.status !== 'failed')`.
+
+The hook should not throw. If it throws on `sent`, `pending` or `failed`, the
+plugin logs the error and records the status straight in the database, so the
+email is not sent again, but on a database with transactions whatever your
+hooks wrote for that change is rolled back. If it throws in the run that
+counts the attempt, the email stays `processing` until it is released as a
+stuck email.
 
 ## Limits
 
