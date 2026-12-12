@@ -23,7 +23,8 @@ you already configured for Payload and adds:
 
 - an `email-templates` collection with a rich-text editor, variables such as
   `{{ firstName }}` ([LiquidJS](https://liquidjs.com/) syntax) and a live preview;
-- an `emails` collection that records every email with its status and last error;
+- an `emails` collection that records every email with its status and last
+  error, and shows its stored HTML body as a mail client would;
 - background sending through Payload's job queue, with retries after a failed send;
 - scheduled sends;
 - optional layouts: HTML in the plugin config that wraps the body of a
@@ -70,7 +71,7 @@ PayloadCMS ^3.37.0 · Node.js ^18.20.2 || >=20.9.0
 - **Peer dependencies:** `payload` and `@payloadcms/richtext-lexical`. The
   template content field is a Lexical editor, even if your app uses another
   editor. `@payloadcms/ui` and `react` are optional and only needed for the
-  admin preview.
+  admin previews.
 - **Email adapter:** any, for example `@payloadcms/email-nodemailer`.
 - **Database:** Payload's Postgres, SQLite or MongoDB adapter. The tests of
   transactions and of sending an email only once run on SQLite, Postgres 16
@@ -152,8 +153,9 @@ Four things in this config are easy to get wrong:
   releases. A template with a syntax error is then sent with the broken tags
   visible, and only the server log has the error.
 
-**3. Regenerate the import map and types.** The template preview needs an
-import map entry, and the types command adds `Email` and `EmailTemplate` to
+**3. Regenerate the import map and types.** The plugin has two previews in
+the admin panel, one on the template form and one on a stored email. Each
+needs an import map entry, and the types command adds `Email` and `EmailTemplate` to
 your `payload-types.ts`. The dev server regenerates the import map itself, so
 the first command is only needed before a production build.
 
@@ -580,8 +582,13 @@ use the Local API, which skips access control.
 | --- | --- |
 | `emails.read` | Shows every email with its recipients, variables and rendered body. These often hold sign-in links, reset links and one-time codes, so a user who can read them can take over other accounts. Keep such values out of the collection with [send-time variables](#secrets-in-an-email). |
 | `emails.create`, `emails.update` | Creating an `emails` document through the API queues it for sending, and so does setting one back to `pending`. Whoever has these can send mail from your domain. The quick start leaves both denied. |
-| `templates.read`, `templates.delete` | Shows the templates in the admin panel, and lets a user remove one. A send that names a deleted template throws. |
-| `templates.create`, `templates.update` | Controls the wording and links of the mail you send, and allows `\| raw` on a variable. The preview needs one of the two. |
+| `templates.read`, `templates.delete` | Shows the templates in the admin panel, and lets a user remove one. A send that names a deleted template throws. A user with `read` only gets a preview of the saved template, rendered with its saved **Sample Variables**. |
+| `templates.create`, `templates.update` | Controls the wording and links of the mail you send, and allows `\| raw` on a variable. A preview of unsaved changes needs one of the two. |
+
+A stored email is shown in a frame that runs no scripts and cannot reach the
+admin panel, but the frame loads the email's remote images like a mail
+client does, so the server that hosts an image sees the IP address of the
+admin who opens the email, and a tracking pixel counts it as opened.
 
 Emails are kept forever, including `variables`, `html` and `text`. Nothing
 deletes them, and there is no option to skip storing. The only values that
@@ -642,6 +649,45 @@ hooks wrote for that change is rolled back. A failed attempt is counted in
 the write that sets `pending` or `failed`, so the count and the send error
 are recorded the same way.
 
+### Preview of a stored email
+
+An email in the admin panel has a **Preview** above its `html` field. It
+shows the stored HTML body, or the `text` body when the HTML is empty, to
+every user who can read the email. Nothing is rendered again: a
+[send-time variable](#secrets-in-an-email) appears as its placeholder, and a
+line under the preview says so. Clicking a link in the preview does nothing.
+
+The plugin adds the preview to whatever fields the emails collection has, as
+long as one of them is a top-level field named `html`. To put the same
+preview on a collection of your own, for example one that keeps mail
+captured in development, add the field with `emailPreviewField`:
+
+```typescript
+import type { CollectionConfig } from 'payload'
+
+import { emailPreviewField } from '@xtr-dev/payload-mailing'
+
+export const CapturedMail: CollectionConfig = {
+  slug: 'captured-mail',
+  fields: [
+    { name: 'subject', type: 'text' },
+    // Reads the fields `html` and `text` unless told otherwise.
+    emailPreviewField({ htmlField: 'body', textField: 'plainBody' }),
+    { name: 'body', type: 'textarea' },
+    { name: 'plainBody', type: 'textarea' },
+  ],
+}
+```
+
+The field is a `ui` field named `htmlPreview` (pass `name` for another one),
+so it stores nothing and needs no migration. Its component is
+`@xtr-dev/payload-mailing/client#EmailPreview`, which has to be in your
+import map: run `payload generate:importmap` after adding the field.
+
+The plugin option `adminPreview: { emails: false }` removes the preview from
+the emails collection, `adminPreview: { templates: false }` removes the one
+on the template form, and `adminPreview: false` removes both.
+
 ## Limits
 
 - **An email can be sent twice**, and a `sendEmail` without `req` is outside
@@ -683,6 +729,7 @@ has all of them, every export of the package, and the less common
 | `processingTimeout` | `number` (ms) | `900000` | How long an email may stay `processing` before `retryFailedEmails` releases it. |
 | `strictTemplates` | `boolean` | `false` | With `true`, `sendEmail` throws a `TemplateRenderError` for a template that does not render. With `false` the email is sent with the broken tags visible. `false` is the default to stay compatible with earlier releases. Use `true` in a new project. |
 | `layouts`, `defaultLayout` | object, `string` | none | HTML around the template body. See [Templates](#templates). |
+| `adminPreview` | `boolean \| { templates?: boolean; emails?: boolean }` | `true` | The preview on the template form (`templates`) and the one on a stored email (`emails`). `false` removes both. See [Preview of a stored email](#preview-of-a-stored-email). |
 | `beforeSend` | `(options, email, { payload, req }) => options` | none | Changes the outgoing message right before each delivery attempt, for example to add [attachments](https://github.com/xtr-dev/payload-mailing/blob/main/docs/recipes.md#attachments). If it throws, the attempt counts as a failed send and is retried like one. |
 | `resolveSendTimeVariables` | `({ email, names, payload, req }) => values` | none | Returns the values of the variables a send named in `template.sendTimeVariables`. Called on every delivery attempt. See [Secrets in an email](#secrets-in-an-email). |
 
@@ -695,7 +742,7 @@ has all of them, every export of the package, and the less common
 | An email is `sent` but nothing arrived. | Without an `email` adapter in the Payload config, Payload only logs the email. Look for `No email adapter provided` in the server log. |
 | An email stays `processing`. | The process stopped during the send. Add the route from [Recommended production setup](#recommended-production-setup). |
 | The app does not start: `the emails collection "emails" has drafts enabled`. | `versions.drafts` is set on the emails collection, which the plugin does not support. Remove it from `collections.emails`, or from the plugin that adds it. See [Limits](#limits). |
-| The preview is missing from the template form. | Run `payload generate:importmap` and restart the app. |
+| The preview is missing from the template form or from an email, and the server log has `getFromImportMap: PayloadComponent not found in importMap`. | Run `payload generate:importmap` and restart the app. |
 | The email contains a literal `{{ name }}` or `{% if %}`. | The template has a syntax error and `strictTemplates` is off. The server log has the error. |
 
 ## Upgrade notes

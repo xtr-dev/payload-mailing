@@ -1,4 +1,4 @@
-import type { CollectionConfig, EmailAdapter, Payload, Plugin, SendEmailOptions } from 'payload'
+import type { CollectionConfig, Config, EmailAdapter, Payload, Plugin, SendEmailOptions } from 'payload'
 
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { testDatabaseAdapter } from '@xtr-dev/payload-tx/testing'
@@ -30,6 +30,8 @@ export const startApp = async (options: {
   collections?: CollectionConfig[]
   /** Passed to `testDatabaseAdapter`, e.g. `{ transactions: false }`. */
   database?: Omit<Parameters<typeof testDatabaseAdapter>[0], 'name'>
+  /** Payload's `localization`, for a host with localized fields. */
+  localization?: Config['localization']
   name: string
   plugin?: Partial<MailingPluginConfig>
   /**
@@ -62,6 +64,7 @@ export const startApp = async (options: {
     db: testDatabaseAdapter({ name: options.name, ...options.database }),
     editor: lexicalEditor(),
     email,
+    ...(options.localization ? { localization: options.localization } : {}),
     plugins: [
       mailingPlugin({
         defaultFrom: 'noreply@example.com',

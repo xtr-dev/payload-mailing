@@ -18,6 +18,7 @@ The two collections that `@xtr-dev/payload-mailing` adds, in the admin group
 | `scheduledAt`, `sentAt` | Earliest send time and actual send time. |
 | `priority` | `1` is the highest, default `5`. |
 | `jobs` | Read-only list of the `process-email` jobs for this email. |
+| `htmlPreview` | Only with `adminPreview`. A `ui` field that shows the stored `html` in the admin panel. It stores nothing. |
 
 ## `email-templates`
 

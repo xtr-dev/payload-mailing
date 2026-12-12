@@ -264,9 +264,11 @@ subject or to emails sent with your own `html`.
 
 The template form shows a live preview of the HTML and text output, rendered
 on the server with the **Sample Variables** you enter. Sample variables are
-only used for the preview. The preview needs `update` or `create` access on
-the templates collection, and the import map entry from quick start step 3.
-Set `adminPreview: false` to remove it.
+only used for the preview. The preview follows the form as you type for a
+user with `update` or `create` access on the templates collection. A user
+with `read` access only sees the saved template, rendered with its saved
+sample variables. The preview needs the import map entry from quick start
+step 3. Set `adminPreview: { templates: false }` to remove it.
 
 `renderTemplate(payload, slug, variables)` renders the same way in code and
 resolves with `{ html, text, subject }`. It applies the layout, `perPart`

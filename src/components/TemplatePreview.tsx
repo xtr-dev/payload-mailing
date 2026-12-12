@@ -1,10 +1,15 @@
 'use client'
 
-import { useAllFormFields, useConfig } from '@payloadcms/ui'
+import { useAllFormFields, useConfig, useDocumentInfo, useLocale } from '@payloadcms/ui'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 interface PreviewResult {
   html: string
+  /**
+   * Set when the server rendered the saved template instead of the form's
+   * content, which it does for a user who can read templates but not edit them.
+   */
+  saved?: boolean
   subject: string
   text: string
 }
@@ -37,6 +42,11 @@ const toVariables = (raw: unknown): Record<string, unknown> => {
  * through the plugin's server-side pipeline (`POST <api>/mailing/preview-template`)
  * so the preview honors the configured template engine and selected layout.
  *
+ * A user who can read templates but not edit them gets the saved template
+ * rendered with its saved sample variables, and a note that says so. The
+ * endpoint decides which of the two it renders. The document ID and the
+ * locale are sent along for that case.
+ *
  * The HTML output is shown in a sandboxed iframe (scripts disabled) so injected
  * markup cannot execute, and the plain-text alternative is shown in a monospace
  * panel. Renders are debounced as the author edits.
@@ -44,6 +54,8 @@ const toVariables = (raw: unknown): Record<string, unknown> => {
 export const TemplatePreview: React.FC = () => {
   const [fields] = useAllFormFields() as unknown as [FormFields, unknown]
   const { config } = useConfig()
+  const { id } = useDocumentInfo()
+  const locale = useLocale()?.code
 
   const apiBase = useMemo(() => {
     const serverURL = config?.serverURL || ''
@@ -61,8 +73,8 @@ export const TemplatePreview: React.FC = () => {
   // A stable key over the inputs so the debounced effect only re-runs on a real
   // change, not on every unrelated form keystroke.
   const inputKey = useMemo(
-    () => JSON.stringify({ content, layout, sampleVariables, subject }),
-    [content, layout, sampleVariables, subject],
+    () => JSON.stringify({ id, content, layout, locale, sampleVariables, subject }),
+    [content, id, layout, locale, sampleVariables, subject],
   )
 
   const [result, setResult] = useState<null | PreviewResult>(null)
@@ -88,8 +100,12 @@ export const TemplatePreview: React.FC = () => {
     setError(null)
 
     try {
-      const response = await fetch(`${apiBase}/mailing/preview-template`, {
+      // The locale only matters when the server reads the saved template, for
+      // a host that made template fields localized.
+      const query = locale ? `?locale=${encodeURIComponent(locale)}` : ''
+      const response = await fetch(`${apiBase}/mailing/preview-template${query}`, {
         body: JSON.stringify({
+          id,
           content,
           layout,
           subject,
@@ -102,6 +118,9 @@ export const TemplatePreview: React.FC = () => {
       })
 
       if (!response.ok) {
+        if (response.status === 403) {
+          throw new Error('You do not have access to preview this template.')
+        }
         const body = (await response.json().catch(() => ({}))) as { error?: string }
         throw new Error(body.error || `Preview failed (${response.status})`)
       }
@@ -116,7 +135,7 @@ export const TemplatePreview: React.FC = () => {
     } finally {
       setLoading(false)
     }
-  }, [apiBase, content, layout, subject, sampleVariables])
+  }, [apiBase, content, id, layout, locale, subject, sampleVariables])
 
   useEffect(() => {
     const timer = setTimeout(render, 400)
@@ -151,6 +170,12 @@ export const TemplatePreview: React.FC = () => {
           }}
         >
           {error}
+        </div>
+      )}
+
+      {result?.saved && (
+        <div style={{ fontSize: '0.85rem', marginBottom: '0.5rem', opacity: 0.75 }}>
+          You can read templates but not edit them, so this is the saved template with its saved sample variables.
         </div>
       )}
 

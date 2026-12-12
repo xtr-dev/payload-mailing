@@ -151,13 +151,18 @@ export interface JobPollingConfig {
 
 export interface MailingPluginConfig {
   /**
-   * Enables the in-admin template render preview (live HTML + plain-text) on the
-   * templates collection. Enabled by default. Set to `false` to omit the preview
-   * UI field and its client component — useful for apps that prefer not to
-   * regenerate their importMap. The preview render endpoint is registered
-   * regardless of this flag.
+   * The two previews in the admin panel: the live render of a template on the
+   * templates collection (`templates`), and the stored HTML body of an email
+   * on the emails collection (`emails`). Both are on by default.
+   *
+   * Each is a `ui` field with a client component from
+   * `@xtr-dev/payload-mailing/client`, which has to be in the host's import
+   * map. `false` leaves out both, for an app that does not regenerate its
+   * import map; an object turns them off one at a time. Without the template
+   * preview the `sampleVariables` field is left out as well. The
+   * `/mailing/preview-template` endpoint is registered whatever this is set to.
    */
-  adminPreview?: boolean
+  adminPreview?: { emails?: boolean; templates?: boolean } | boolean
   beforeSend?: BeforeSendHook
   collections?: {
     emails?: Partial<CollectionConfig> | string

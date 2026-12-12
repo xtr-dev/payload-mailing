@@ -2,7 +2,9 @@ import type { Config } from 'payload'
 
 import { describe, expect, it } from 'vitest'
 
+import Emails from './collections/Emails.js'
 import { previewTemplateHandler } from './endpoints/previewTemplate.js'
+import { emailPreviewField } from './index.js'
 import { mailingPlugin } from './plugin.js'
 
 /**
@@ -17,6 +19,11 @@ import { mailingPlugin } from './plugin.js'
  *
  * The endpoint must always be present because external tooling may call it
  * directly even when the in-admin component is disabled.
+ *
+ * The same flag covers the stored-email preview on the emails collection (the
+ * `htmlPreview` UI field), which the second half of this file tests: `false`
+ * removes both previews, and `{ templates, emails }` turns them off one at a
+ * time.
  */
 
 const buildResult = (pluginConfig: Record<string, unknown> = {}) => {
@@ -90,6 +97,110 @@ describe('adminPreview flag', () => {
       const endpoint = getPreviewEndpoint(result)
 
       expect(endpoint).toBeDefined()
+    })
+  })
+})
+
+const EMAIL_PREVIEW_COMPONENT = '@xtr-dev/payload-mailing/client#EmailPreview'
+
+const getEmailsFields = (result: ReturnType<typeof buildResult>, slug = 'emails') =>
+  (result.collections || []).find((c) => c.slug === slug)!.fields
+
+const fieldNames = (fields: unknown[]) =>
+  fields.map((f) => (typeof f === 'object' && f !== null && 'name' in f ? (f as { name: string }).name : undefined))
+
+describe('stored-email preview on the emails collection', () => {
+  it('is a ui field with the client component, right above the html field, by default', () => {
+    const fields = getEmailsFields(buildResult())
+    const names = fieldNames(fields)
+
+    expect(names.indexOf('htmlPreview')).toBe(names.indexOf('html') - 1)
+    expect(fields[names.indexOf('htmlPreview')]).toMatchObject({
+      name: 'htmlPreview',
+      type: 'ui',
+      admin: { components: { Field: EMAIL_PREVIEW_COMPONENT } },
+    })
+  })
+
+  it('does not change the exported Emails collection', () => {
+    buildResult()
+    expect(hasField(Emails.fields, 'htmlPreview')).toBe(false)
+  })
+
+  it('is left out with adminPreview: false', () => {
+    expect(hasField(getEmailsFields(buildResult({ adminPreview: false })), 'htmlPreview')).toBe(false)
+  })
+
+  it('is left out with adminPreview: { emails: false }, which keeps the template preview', () => {
+    const result = buildResult({ adminPreview: { emails: false } })
+
+    expect(hasField(getEmailsFields(result), 'htmlPreview')).toBe(false)
+    expect(hasField(getTemplatesFields(result), 'preview')).toBe(true)
+    expect(hasField(getTemplatesFields(result), 'sampleVariables')).toBe(true)
+  })
+
+  it('stays with adminPreview: { templates: false }, which removes the template preview', () => {
+    const result = buildResult({ adminPreview: { templates: false } })
+
+    expect(hasField(getEmailsFields(result), 'htmlPreview')).toBe(true)
+    expect(hasField(getTemplatesFields(result), 'preview')).toBe(false)
+    expect(hasField(getTemplatesFields(result), 'sampleVariables')).toBe(false)
+  })
+
+  it('is added to a renamed collection', () => {
+    expect(hasField(getEmailsFields(buildResult({ collections: { emails: 'outbox' } }), 'outbox'), 'htmlPreview')).toBe(true)
+  })
+
+  it('is added to host fields that extend the plugin\'s, also when html is replaced by another field type', () => {
+    const fields = Emails.fields.map((field) =>
+      'name' in field && field.name === 'html' ? { name: 'html', type: 'code' as const, localized: true } : field,
+    )
+    const result = buildResult({
+      collections: { emails: { fields: [...fields, { name: 'order', type: 'text' }] } },
+    })
+    const names = fieldNames(getEmailsFields(result))
+
+    expect(names.indexOf('htmlPreview')).toBe(names.indexOf('html') - 1)
+    expect(names).toContain('order')
+  })
+
+  it('is not added to host fields without a top-level html field', () => {
+    const result = buildResult({
+      collections: { emails: { fields: [{ name: 'subject', type: 'text' }, { name: 'body', type: 'textarea' }] } },
+    })
+
+    expect(fieldNames(getEmailsFields(result))).toEqual(['subject', 'body'])
+  })
+
+  it('is not added a second time when the host fields already have a field of that name', () => {
+    const own = emailPreviewField({ htmlField: 'html', textField: 'plain' })
+    const result = buildResult({
+      collections: { emails: { fields: [{ name: 'html', type: 'textarea' }, own] } },
+    })
+    const fields = getEmailsFields(result)
+
+    expect(fieldNames(fields)).toEqual(['html', 'htmlPreview'])
+    expect(fields[1]).toBe(own)
+  })
+})
+
+describe('emailPreviewField', () => {
+  it('uses the plain import-map path when no field names are given', () => {
+    expect(emailPreviewField()).toEqual({
+      name: 'htmlPreview',
+      type: 'ui',
+      admin: { components: { Field: EMAIL_PREVIEW_COMPONENT }, disableListColumn: true },
+    })
+  })
+
+  it('passes other field names and its own name to the component', () => {
+    expect(emailPreviewField({ name: 'rendered', htmlField: 'body', textField: 'plain' })).toMatchObject({
+      name: 'rendered',
+      admin: {
+        components: {
+          Field: { clientProps: { htmlField: 'body', textField: 'plain' }, path: EMAIL_PREVIEW_COMPONENT },
+        },
+      },
     })
   })
 })

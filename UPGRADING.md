@@ -9,6 +9,40 @@ Postgres and SQLite: run `payload migrate:create`, review the file, then
 `payload migrate`. In development with schema push, Payload applies the change
 on the next start. MongoDB needs nothing.
 
+## Unreleased
+
+No schema change.
+
+### Regenerate the import map for the stored-email preview
+
+The emails collection gets a `ui` field named `htmlPreview`, placed above
+`html`, that shows the stored HTML body of an email in the admin panel. Its
+client component, `@xtr-dev/payload-mailing/client#EmailPreview`, has to be
+in your import map. Run `payload generate:importmap` after upgrading.
+
+If you do not, the app starts and everything else works, but the preview is
+missing from the email form, and each time an email is opened the server
+logs `getFromImportMap: PayloadComponent not found in importMap` with the
+key `@xtr-dev/payload-mailing/client#EmailPreview`.
+
+The field is also added when you set `collections.emails.fields` yourself,
+provided the list has a top-level field named `html` and no field named
+`htmlPreview`. A `ui` field stores nothing, so there is no migration.
+
+To leave the preview out, set `adminPreview: { emails: false }`.
+`adminPreview: false`, which so far removed the template preview, now
+removes both, so an app that has it needs no new import map entry.
+
+### A user who can only read templates gets a preview
+
+The template preview used to show "Preview failed (403)" to a user with
+`read` access but without `update` or `create` access on the templates
+collection. Such a user now sees the saved template rendered with its saved
+**Sample Variables**, and a line that says so. The endpoint
+`/mailing/preview-template` takes the template's `id` for this and reads the
+template with the user's own access. It still renders the content in the
+request only for a user with `update` or `create` access.
+
 ## To 0.11.0
 
 No schema change. An app that does not use the new options only sees a
