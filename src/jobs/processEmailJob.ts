@@ -37,6 +37,7 @@ export const processEmailJob = {
       // Process the individual email
       await processEmailById(payload, String(emailId), {
         expectedAttempts: typeof attempts === 'number' ? attempts : undefined,
+        req,
       })
 
       return {

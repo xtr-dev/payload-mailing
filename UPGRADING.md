@@ -9,6 +9,37 @@ Postgres and SQLite: run `payload migrate:create`, review the file, then
 `payload migrate`. In development with schema push, Payload applies the change
 on the next start. MongoDB needs nothing.
 
+## Unreleased
+
+No schema change. Nothing changes for an app that does not use the new
+options.
+
+### Send-time variables keep secrets out of the emails collection
+
+`sendEmail` accepts `template.sendTimeVariables`, a list of variable names
+whose values are not stored. The email is stored with a placeholder, and the
+new plugin option `resolveSendTimeVariables` supplies the values on every
+delivery attempt. See
+[Secrets in an email](https://github.com/xtr-dev/payload-mailing#secrets-in-an-email).
+
+If you kept a secret out of the stored email by rendering your own
+placeholder and replacing it in `beforeSend`, you can move the lookup to
+`resolveSendTimeVariables` and remove the replacing. The value is then
+HTML-escaped in the HTML body, like any other variable.
+
+Emails stored by an earlier version are sent as before.
+
+### `beforeSend` gets `payload` and `req`
+
+`beforeSend` is called with a third argument, `{ payload, req }`. `req` is
+the request of the job run that sends the email, and is `undefined` when
+`processEmails`, `processAllEmails` or `retryFailedEmails` sends it. Hooks
+that take two arguments keep working.
+
+If you replaced the mailing service or call `processEmailItem` yourself: it
+takes an optional fourth argument, `{ req }`, and `processEmailById` passes
+it.
+
 ## To 0.10.1
 
 No schema change.

@@ -8,6 +8,7 @@ import { processJobById } from './utils/emailProcessor.js'
 import { getMailing, parseAndValidateEmails, renderTemplateWithId, sanitizeFromName } from './utils/helpers.js'
 import { ensureEmailJob } from './utils/jobScheduler.js'
 import { createContextLogger } from './utils/logger.js'
+import { findSendTimeVariables, isSendTimeVariableName, sendTimePlaceholder } from './utils/sendTimeVariables.js'
 
 // The shape sendEmail's `data` option actually accepts: recipient/sender fields as
 // the caller writes them (a single address or a comma-separated/array list), not the
@@ -82,6 +83,20 @@ export interface SendEmailOptions<T extends BaseEmailDocument = BaseEmailDocumen
   req?: PayloadRequest
   // Template-based email
   template?: {
+    /**
+     * Names of template variables whose value must not be stored, such as an
+     * access token in a link. The email is rendered and stored with a
+     * placeholder for each of them, and on every send attempt the plugin's
+     * `resolveSendTimeVariables` option supplies the values for the message
+     * that is actually sent. A value passed in `variables` under one of these
+     * names is ignored.
+     *
+     * Only top-level names of letters, digits and underscores can be listed.
+     * In the template, output such a variable as it is (`{{ orderToken }}`,
+     * also inside a link URL): a filter or a comparison would work on the
+     * placeholder, not on the value.
+     */
+    sendTimeVariables?: string[]
     slug: string
     variables?: Record<string, any>
   }
@@ -117,12 +132,51 @@ export const sendEmail = async <TEmail extends BaseEmailDocument = BaseEmailDocu
   let emailData: Partial<TEmail> = { ...options.data } as Partial<TEmail>
 
   if (options.template) {
+    let variables: Record<string, any> = options.template.variables || {}
+
+    // Send-time variables are rendered as placeholders. Replacing them here,
+    // before the render, is what keeps their values out of the database: the
+    // stored subject, body and `variables` are all made from this object.
+    const sendTimeNames = [...new Set(options.template.sendTimeVariables ?? [])]
+    if (sendTimeNames.length > 0) {
+      const invalid = sendTimeNames.filter((name) => !isSendTimeVariableName(name))
+      if (invalid.length > 0) {
+        throw new Error(
+          `Invalid send-time variable name(s): ${invalid.map(String).join(', ')}. A name is a top-level template variable of letters, digits and underscores`,
+        )
+      }
+      // Without a resolver every send attempt would fail, so the send is
+      // refused now, while the caller can still be told.
+      if (!mailingConfig.config.resolveSendTimeVariables) {
+        throw new Error(
+          'sendEmail was given template.sendTimeVariables, but the mailing plugin has no resolveSendTimeVariables option to get their values from when the email is sent',
+        )
+      }
+      variables = { ...variables }
+      for (const name of sendTimeNames) {
+        variables[name] = sendTimePlaceholder(payload.secret, name)
+      }
+    }
+
     // Look up and render the template in a single operation to avoid duplicate lookups
     const { html, subject, templateId, text } = await renderTemplateWithId(
       payload,
       options.template.slug,
-      options.template.variables || {}
+      variables
     )
+
+    if (sendTimeNames.length > 0) {
+      // A listed variable whose placeholder is not in the result will not be
+      // filled in when the email is sent: the template does not use it, or a
+      // filter changed the placeholder into something else.
+      const rendered = findSendTimeVariables(payload.secret, subject, html, text)
+      const absent = sendTimeNames.filter((name) => !rendered.includes(name))
+      if (absent.length > 0) {
+        createContextLogger(payload, 'SEND').warn(
+          `Send-time variable(s) ${absent.join(', ')} do not appear in the rendered template "${options.template.slug}". Output them without filters, e.g. {{ ${absent[0]} }}`,
+        )
+      }
+    }
 
     emailData = {
       ...emailData,
@@ -130,7 +184,7 @@ export const sendEmail = async <TEmail extends BaseEmailDocument = BaseEmailDocu
       subject,
       template: templateId,
       text,
-      variables: options.template.variables || {},
+      variables,
     } as Partial<TEmail>
   }
 

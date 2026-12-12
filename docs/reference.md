@@ -26,20 +26,34 @@ is sent from the email adapter's default sender.
 | `currency` | `string` (ISO 4217) | `'USD'` | Used by `formatCurrency`. |
 | `timeZone` | `string` (IANA) | server time zone | Used by `formatDate`. |
 | `adminPreview` | `boolean` | `true` | Adds the **Sample Variables** field and the live preview to the template form. |
-| `beforeSend` | `(options, email) => options` | none | Change the outgoing message. See below. |
+| `beforeSend` | `(options, email, { payload, req }) => options` | none | Change the outgoing message. See below. |
+| `resolveSendTimeVariables` | `({ email, names, payload, req }) => values` | none | Values for variables that are not stored. See below. |
 | `resolveInternalLink` | `(fields) => string \| null \| undefined` | none | URL for a rich-text link to another document. See below. |
 | `richTextEditor` | Lexical editor config | `lexicalEditor()` with default features | Editor for the template `content` field. |
 | `initOrder` | `'before' \| 'after'` | `'before'` | Whether the plugin initialises before or after your own `onInit`. Keep `'before'` if your `onInit` calls `sendEmail`. |
 
 An invalid `locale`, `currency` or `timeZone` throws when the config is built.
 
-**`beforeSend(options, email)`** runs right before each delivery attempt.
-`options` is the message handed to the email adapter (`from`, `to`, `cc`,
-`bcc`, `replyTo`, `subject`, `html`, `text`), and you return the object to
+**`beforeSend(options, email, { payload, req })`** runs right before each
+delivery attempt. `options` is the message handed to the email adapter
+(`from`, `to`, `cc`, `bcc`, `replyTo`, `subject`, `html`, `text`), with its
+send-time variables already filled in. `email` is the stored document, read
+with `depth: 1`, which still has the placeholders. You return the object to
 send, with extra adapter fields such as `attachments` or `headers` if you
-want them. It may be async. The result must still have `from`, `to`,
-`subject` and `html` or `text`. If the hook throws, the attempt counts as a
-failed send and is retried like one.
+want them. What you return is sent and not stored. It may be async. The
+result must still have `from`, `to`, `subject` and `html` or `text`. If the
+hook throws, the attempt counts as a failed send and is retried like one.
+`req` is the request of the job run that sends the email. It is `undefined`
+when `processEmails`, `processAllEmails` or `retryFailedEmails` sends it.
+
+**`resolveSendTimeVariables({ email, names, payload, req })`** returns an
+object with a value for each name in `names`, the
+[send-time variables](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#send-time-variables)
+the email uses. It runs on every delivery attempt, before `beforeSend`, and
+only for emails that have such variables. It may be async. `email` and `req`
+are the same as for `beforeSend`. A value is a non-empty string, a number or
+a boolean. If the function throws, or a value is missing, `null`, `''` or of
+another type, the attempt counts as a failed send and is retried like one.
 
 **`resolveInternalLink(fields)`** receives the link's fields. `fields.doc`
 has `relationTo` and `value`. Handle both forms of `value`: the linked
@@ -113,6 +127,11 @@ mailingPlugin({ collections: { emails: { slug: 'outbox', access: { read: isStaff
 ```
 
 ## Less common `sendEmail` options
+
+`template.sendTimeVariables` (`string[]`) names the template variables whose
+values are supplied by `resolveSendTimeVariables` when the email is sent and
+are never stored. See
+[send-time variables](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#send-time-variables).
 
 `collectionSlug` (`string`, default: the configured emails collection) is the
 collection the email is created in. Leave it out unless you keep a second
@@ -202,7 +221,8 @@ From `@xtr-dev/payload-mailing`:
 Which queue function to call is under
 [Which function to call](https://github.com/xtr-dev/payload-mailing#which-function-to-call). The package also exports
 its TypeScript types (`MailingPluginConfig`, `SendEmailOptions`,
-`BaseEmailDocument`, `BaseEmailTemplateDocument`) and lower-level helpers such
+`BaseEmailDocument`, `BaseEmailTemplateDocument`, `BeforeSendHook`,
+`SendTimeVariablesResolver`) and lower-level helpers such
 as `MailingService` and `processEmailById`. The helpers are undocumented and
 may change in any release.
 

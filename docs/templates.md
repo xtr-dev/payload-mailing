@@ -89,6 +89,66 @@ await sendEmail(payload, {
 })
 ```
 
+## Send-time variables
+
+A send-time variable is a template variable whose value is not stored. Name
+it in `sendEmail`'s `template.sendTimeVariables`, and set the plugin option
+`resolveSendTimeVariables` to a function that returns its value. The
+[README](https://github.com/xtr-dev/payload-mailing#secrets-in-an-email) has
+a complete example.
+
+`sendEmail` renders the template with a placeholder as the variable's value,
+for example `~~send-time.orderToken.5f0c2c1e9a7b4d3e8f6a1b2c3d4e5f60~~`. The
+stored `subject`, `html`, `text` and `variables` hold that placeholder. A
+value passed in `variables` under the same name is ignored. On each delivery
+attempt the plugin calls `resolveSendTimeVariables` and puts the values into
+the message it hands to the email adapter:
+
+| Where | What happens to the value |
+| --- | --- |
+| HTML body, layout included | HTML-escaped. `\| raw` and `{{{ }}}` do not change that. |
+| Plain-text body | Inserted as is. |
+| Subject | Inserted as is, and line breaks become spaces. |
+
+In the template, output the variable as it is: `{{ orderToken }}`, alone or
+inside a link URL. While the template is rendered the variable holds the
+placeholder, so a filter (`{{ orderToken | upcase }}`), a comparison or a
+loop works on the placeholder and not on the value. A placeholder that a
+filter changed is not recognised when the email is sent and reaches the
+recipient as it is. `sendEmail` logs a warning when a variable it was told
+is send-time does not appear in the rendered email.
+
+Only a top-level variable can be send-time. `sendEmail` throws for a name
+with a dot, and for one with characters other than letters, digits and
+underscores. The preview in the admin panel does not know which variables a
+send will name, and renders the sample value typed for it.
+
+What a placeholder is and is not:
+
+- The hex part is a signature made with Payload's `secret`. Text that only
+  looks like a placeholder, for example typed into a form and passed as an
+  ordinary variable, has no valid signature. It is sent as it is, and
+  `resolveSendTimeVariables` is not called for it.
+- A user who can read the `emails` collection can copy a placeholder, and
+  one who can also create or edit emails can put it in an email addressed to
+  themselves. The plugin would call `resolveSendTimeVariables` for that
+  email. Have the function check that the email's recipients may receive the
+  value, as the README example does.
+- If Payload's `secret` changes, the placeholders in emails that are still
+  `pending` are no longer recognised and those emails are sent with the
+  placeholder in them.
+- The link check for script-capable schemes runs when the email is created,
+  on the placeholder. A send-time value that is a whole URL is not checked,
+  so return only URLs your own code built.
+
+The plugin's own error messages and logs name send-time variables and never
+quote their values. If the email adapter or `beforeSend` throws an error
+that quotes the message, each value of four characters or more is replaced
+with `[send-time variable <name>]` before the error is stored or logged. The
+message of an error thrown by `resolveSendTimeVariables` is stored as it is.
+
+Emails sent without a template have no send-time variables.
+
 ## Links
 
 A link URL in the editor can contain variables, such as `{{siteUrl}}/account`
