@@ -6,6 +6,9 @@ const pluginLoggers = new WeakMap<Payload, any>()
  * Get or create the plugin logger instance for this Payload instance
  * Uses PAYLOAD_MAILING_LOG_LEVEL environment variable to configure log level
  * Defaults to 'info' if not set
+ *
+ * Exported for the unit tests only; the plugin itself calls it from this file.
+ * @internal
  */
 export function getPluginLogger(payload: Payload) {
   let pluginLogger = pluginLoggers.get(payload)

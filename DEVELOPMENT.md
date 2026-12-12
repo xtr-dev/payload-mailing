@@ -27,6 +27,7 @@ A jobs `autoRun` cron processes the `default` queue every minute.
 ```bash
 pnpm lint        # eslint ./src
 pnpm typecheck   # tsc --noEmit
+pnpm knip        # unused files, exports and dependencies (knip.jsonc)
 pnpm test        # unit tests (src/**/*.test.ts)
 pnpm test:int    # integration tests: boots the dev app against SQLite (dev/int.spec.ts)
 pnpm test:db     # database tests: real Payload instances on SQLite (tests/*.test.ts)
@@ -48,7 +49,7 @@ runs without transactions otherwise. The databases a run creates on MongoDB
 are not removed, so use a server you throw away.
 
 CI (`.github/workflows/ci.yml`) runs `scripts/check-readme-peer-version.sh`,
-lint, typecheck, unit and integration tests and the build on every pull request,
+lint, typecheck, knip, unit and integration tests and the build on every pull request,
 and the database tests on SQLite, Postgres and a MongoDB replica set.
 The README's `PayloadCMS ^x.y.z` requirement must match the `payload` peer
 dependency, or that script fails.

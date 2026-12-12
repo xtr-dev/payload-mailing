@@ -6,7 +6,6 @@ import { validateRequiredTemplateVariables } from './templateVariables.js'
 
 /**
  * Parse and validate email addresses
- * @internal
  */
 export const parseAndValidateEmails = (emails: null | string | string[] | undefined): string[] | undefined => {
   if (!emails || emails === null) {return undefined}
@@ -111,15 +110,6 @@ export const sanitizeFromName = (fromName: null | string | undefined): string | 
 }
 
 /**
- * Type guard to check if a Payload relation is populated (object) or unpopulated (ID)
- */
-export const isPopulated = <T extends { id: PayloadID }>(
-  value: null | PayloadRelation<T> | undefined
-): value is T => {
-  return value !== null && value !== undefined && typeof value === 'object' && 'id' in value
-}
-
-/**
  * Resolves a Payload relation to just the ID
  * Handles both populated (object with id) and unpopulated (string/number) values
  */
@@ -139,20 +129,6 @@ export const resolveID = <T extends { id: PayloadID }>(
   return undefined
 }
 
-/**
- * Resolves an array of Payload relations to an array of IDs
- * Handles mixed arrays of populated and unpopulated values
- */
-export const resolveIDs = <T extends { id: PayloadID }>(
-  values: (null | PayloadRelation<T> | undefined)[] | null | undefined
-): PayloadID[] => {
-  if (!values || !Array.isArray(values)) {return []}
-
-  return values
-    .map(value => resolveID(value))
-    .filter((id): id is PayloadID => id !== undefined)
-}
-
 export const getMailing = (payload: Payload): MailingContext => {
   const mailing = (payload as any).mailing as MailingContext | undefined
   if (!mailing) {
@@ -168,8 +144,8 @@ export const renderTemplate = (payload: Payload, templateSlug: string, variables
 
 /**
  * Render a template and return both rendered content and template ID
- * This is used by sendEmail to avoid duplicate template lookups
- * @internal
+ * This is used by sendEmail to avoid duplicate template lookups.
+ * Not part of the package's public exports.
  */
 export const renderTemplateWithId = async (
   payload: Payload,

@@ -44,6 +44,11 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # Unused files, exports and dependencies, for the whole repository and
+      # again for the published code alone (knip.jsonc).
+      - name: Knip
+        run: pnpm knip
+
       - name: Test
         run: pnpm test
 

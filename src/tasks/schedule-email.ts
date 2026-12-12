@@ -313,5 +313,3 @@ export const ScheduleEmailTask = {
     },
   ],
 } satisfies TaskConfig<'schedule-email'>
-
-export default ScheduleEmailTask

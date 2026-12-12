@@ -426,5 +426,3 @@ export const sendEmail = async <TEmail extends BaseEmailDocument = BaseEmailDocu
 
   return email as TEmail
 }
-
-export default sendEmail

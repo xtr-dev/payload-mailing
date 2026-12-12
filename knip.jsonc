@@ -1,0 +1,40 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // The `!` suffix marks what `knip --production` looks at: the three modules
+  // behind package.json `exports` and the source they reach. Knip cannot derive
+  // them itself because `exports` points at dist/, which tsconfig.json (the one
+  // knip reads) does not map back to src/; only tsconfig.build.json has outDir.
+  "entry": [
+    "src/index.ts!",
+    "src/tasks/index.ts!",
+    "src/exports/client.ts!",
+    // The dev app lives in dev/, not at the repository root where knip's Next.js
+    // plugin looks, so the files Next.js loads by convention are listed here.
+    "dev/payload.config.ts",
+    "dev/app/**/{page,layout,not-found,route}.{ts,tsx}"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}!",
+    // Unit tests sit next to the source; they are not part of the published code.
+    "!src/**/*.test.ts!",
+    "tests/**/*.ts",
+    "dev/**/*.{ts,tsx,js,mjs}",
+    "*.{ts,js,mjs}"
+  ],
+  "ignore": [
+    // Written by `pnpm dev:generate-types` (typescript.outputFile in
+    // dev/payload.config.ts). Nothing imports it, but it shows in review how a
+    // schema change alters the types a host generates.
+    "dev/payload-types.ts"
+  ],
+  "ignoreDependencies": [
+    // Nothing imports it, but `pnpm lint` crashes without it. The rules of
+    // @payloadcms/eslint-config need a @typescript-eslint/eslint-plugin, which
+    // pnpm takes from the workspace root. With this parser installed pnpm pairs
+    // that plugin with a parser of the same 8.7x release, which knows the
+    // TypeScript version of this repo. Without it the plugin runs on the 8.26
+    // parser that @payloadcms/eslint-config pins, and the unbound-method rule
+    // throws "Cannot read properties of undefined (reading 'at')" on the tests.
+    "@typescript-eslint/parser"
+  ]
+}

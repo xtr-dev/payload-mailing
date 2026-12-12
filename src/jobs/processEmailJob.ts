@@ -87,5 +87,3 @@ export const processEmailJob = {
     }
   ]
 }
-
-export default processEmailJob

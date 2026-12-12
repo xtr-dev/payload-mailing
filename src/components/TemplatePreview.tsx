@@ -244,5 +244,3 @@ export const TemplatePreview: React.FC = () => {
     </div>
   )
 }
-
-export default TemplatePreview

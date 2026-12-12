@@ -235,5 +235,3 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
     },
   }
 }
-
-export default mailingPlugin
