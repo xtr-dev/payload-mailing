@@ -24,6 +24,18 @@ describe('toPreviewDocument', () => {
     expect(toPreviewDocument(`${doctype}<html></html>`)).toBe(`${doctype}${BASE}<html></html>`)
   })
 
+  it('treats a doctype after other content, or after an unclosed comment, as absent', () => {
+    expect(toPreviewDocument('<p>x</p><!DOCTYPE html>')).toBe(`${BASE}<p>x</p><!DOCTYPE html>`)
+    expect(toPreviewDocument('<!-- open <!DOCTYPE html>')).toBe(`${BASE}<!-- open <!DOCTYPE html>`)
+  })
+
+  it('handles a long run of comments in linear time', () => {
+    const html = '<!--'.concat('--><!--'.repeat(50_000))
+    const started = Date.now()
+    toPreviewDocument(html)
+    expect(Date.now() - started).toBeLessThan(1000)
+  })
+
   it('rewrites target="_self" on links, areas and forms, in any quoting and case', () => {
     const out = toPreviewDocument(
       `<a href="/a" target="_self">a</a><A TARGET='_SELF' href="/b">b</A><area target=_self href="/c"><form target = "_self"></form>`,

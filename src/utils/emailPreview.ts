@@ -21,12 +21,36 @@ export const hasSendTimePlaceholder = (content: unknown): boolean =>
 
 const BASE_TARGET = '<base target="_blank">'
 
+const DOCTYPE = /^<!doctype[^>]*>/i
+
 /**
- * A leading doctype, with the whitespace and comments that may come before
- * it. `\s` also matches a byte order mark. Anything else in front of a
- * doctype makes the browser ignore it.
+ * Returns the index right after a leading doctype, or 0 when `html` does not
+ * start with one. Whitespace (a byte order mark included) and comments may
+ * come before a doctype. Anything else in front of it makes the browser
+ * ignore it, so the search stops there.
+ *
+ * Written as a scan because a single regular expression for "whitespace or
+ * comments, repeated" backtracks exponentially on input made of many
+ * comments, and the input is mail content.
  */
-const LEADING_DOCTYPE = /^(?:\s|<!--[\s\S]*?-->)*<!doctype[^>]*>/i
+const endOfLeadingDoctype = (html: string): number => {
+  let index = 0
+  for (;;) {
+    while (index < html.length && /\s/.test(html[index])) {
+      index++
+    }
+    if (!html.startsWith('<!--', index)) {
+      break
+    }
+    const commentEnd = html.indexOf('-->', index + 4)
+    if (commentEnd === -1) {
+      return 0
+    }
+    index = commentEnd + 3
+  }
+  const doctype = DOCTYPE.exec(html.slice(index, index + 1024))
+  return doctype ? index + doctype[0].length : 0
+}
 
 /** The start tag of an element whose `target` attribute decides where a click or submit loads. */
 const TAG_WITH_TARGET = /<(?:a|area|form)\b[^>]*>/gi
@@ -55,9 +79,6 @@ const SELF_TARGET = /\btarget\s*=\s*(["']?)_self\1/gi
  */
 export const toPreviewDocument = (source: string): string => {
   const html = source.replace(TAG_WITH_TARGET, (tag) => tag.replace(SELF_TARGET, 'target="_blank"'))
-  const doctype = LEADING_DOCTYPE.exec(html)
-  if (!doctype) {
-    return BASE_TARGET + html
-  }
-  return html.slice(0, doctype[0].length) + BASE_TARGET + html.slice(doctype[0].length)
+  const insertAt = endOfLeadingDoctype(html)
+  return html.slice(0, insertAt) + BASE_TARGET + html.slice(insertAt)
 }
