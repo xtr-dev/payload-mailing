@@ -11,8 +11,9 @@ on the next start. MongoDB needs nothing.
 
 ## Unreleased
 
-No schema change. Nothing changes for an app that does not use the new
-options.
+No schema change. An app that does not use the new options only sees a
+change if it has hooks on the emails collection, described in
+[Hooks on the emails collection run once after a failed attempt](#hooks-on-the-emails-collection-run-once-after-a-failed-attempt).
 
 ### Send-time variables keep secrets out of the emails collection
 
@@ -28,6 +29,25 @@ placeholder and replacing it in `beforeSend`, you can move the lookup to
 HTML-escaped in the HTML body, like any other variable.
 
 Emails stored by an earlier version are sent as before.
+
+### Hooks on the emails collection run once after a failed attempt
+
+After a failed send attempt, the plugin counts the attempt in the update that
+sets the email to `pending` or `failed`. Up to 0.10.1 it counted the attempt
+in an update of its own first, so your hooks on the emails collection ran
+twice: once with `status: 'processing'` in both `doc` and `previousDoc`, and
+once for the status change. That first run is gone. A hook that acted on it,
+for example on `doc.attempts !== previousDoc.attempts` while the status was
+`processing`, has to act on the change to `pending` or `failed` instead,
+where `doc.attempts` is one higher than `previousDoc.attempts`. A hook that
+compares `doc.status` with `previousDoc.status` needs no change.
+
+A hook that throws in that update no longer leaves the email `processing`.
+Up to 0.10.1, a throw in the update that counted the attempt left the email
+`processing` without the send error until it was released as a stuck email,
+which counted a second attempt for the one failed send. The plugin now logs
+the hook's error and writes the count, the send error and the status straight
+to the database.
 
 ### `beforeSend` gets `payload` and `req`
 

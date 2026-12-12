@@ -172,7 +172,6 @@ describe('processEmailItem with send-time variables', () => {
       const logged = captureConsole()
       const beforeSend = vi.fn((options: any) => options)
       const { payload, service } = setup({ ...config, beforeSend, retryAttempts: 3 })
-      // incrementAttempts reads the email again and writes the new count.
       await service.processEmailItem('1')
 
       expect(payload.email.sendEmail).not.toHaveBeenCalled()
