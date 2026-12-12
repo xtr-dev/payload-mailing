@@ -1,4 +1,4 @@
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 
 import { createContextLogger } from './logger.js'
 
@@ -11,12 +11,14 @@ import { createContextLogger } from './logger.js'
  *   it was queued, so a job that was overtaken by another run (which sent the
  *   email, or failed and scheduled a later retry) does nothing. Without it the
  *   email is sent whenever it is `pending`.
+ * @param options.req The request this send runs in, handed on to
+ *   `resolveSendTimeVariables` and `beforeSend`.
  * @returns Promise that resolves when email is processed
  */
 export async function processEmailById(
   payload: Payload,
   emailId: string,
-  options: { expectedAttempts?: null | number } = {},
+  options: { expectedAttempts?: null | number; req?: PayloadRequest } = {},
 ): Promise<void> {
   // Get mailing context from payload
   const mailingContext = (payload as any).mailing
@@ -37,7 +39,7 @@ export async function processEmailById(
   }
 
   // Process the specific email
-  await mailingContext.service.processEmailItem(emailId, 'pending', options.expectedAttempts)
+  await mailingContext.service.processEmailItem(emailId, 'pending', options.expectedAttempts, { req: options.req })
 }
 
 /**

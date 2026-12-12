@@ -10,9 +10,9 @@ The two collections that `@xtr-dev/payload-mailing` adds, in the admin group
 | --- | --- |
 | `to`, `cc`, `bcc` | Recipient addresses, stored as arrays. |
 | `from`, `fromName`, `replyTo` | Sender and reply-to. |
-| `subject`, `html`, `text` | The rendered message. |
+| `subject`, `html`, `text` | The rendered message. A [send-time variable](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#send-time-variables) is stored as its placeholder. |
 | `template`, `templateSlug` | The template the email was rendered from, if any. |
-| `variables` | The variables passed to the template. |
+| `variables` | The variables passed to the template. A send-time variable has its placeholder as value. |
 | `status` | `pending`, `processing`, `sent` or `failed`. |
 | `attempts`, `lastAttemptAt`, `error` | Failed attempts so far, time of the last attempt, and the last error message. |
 | `scheduledAt`, `sentAt` | Earliest send time and actual send time. |

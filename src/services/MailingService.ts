@@ -1,5 +1,5 @@
 import type { Liquid } from 'liquidjs'
-import type {CollectionSlug, Payload, SendEmailOptions, Where} from 'payload';
+import type {CollectionSlug, Payload, PayloadRequest, SendEmailOptions, Where} from 'payload';
 
 import { AtomicUpdateUnavailableError, claimUpdate } from '@xtr-dev/payload-tx'
 
@@ -8,7 +8,7 @@ import type {
   BaseEmailTemplateDocument,
   EmailLayout,
   MailingService as IMailingService,
-  MailingPluginConfig, RetryFailedEmailsOptions, TemplateVariables
+  MailingPluginConfig, ProcessEmailItemOptions, RetryFailedEmailsOptions, TemplateVariables
 } from '../types/index.js'
 import type { MustacheModule, TemplateEngineAdapter } from './templateEngines.js'
 
@@ -19,6 +19,7 @@ import { findEmailJobs } from '../utils/jobScheduler.js'
 import { createContextLogger } from '../utils/logger.js'
 import { resolvePartVariables } from '../utils/perPart.js'
 import { refuseScriptLinks, serializeRichTextToHTML, serializeRichTextToText } from '../utils/richTextSerializer.js'
+import { fillSendTimeVariables, findSendTimeVariables, redactSendTimeValues } from '../utils/sendTimeVariables.js'
 import {
   CustomRendererAdapter,
   LiquidEngineAdapter,
@@ -1002,6 +1003,64 @@ export class MailingService implements IMailingService {
   }
 
   /**
+   * Asks the host's `resolveSendTimeVariables` for the values of the send-time
+   * variables whose placeholders are in this email's stored subject, HTML or
+   * text, and returns them as strings. Returns an empty object for an email
+   * without placeholders, which is every email that was not sent with
+   * `template.sendTimeVariables`; the resolver is not called for those.
+   *
+   * Throws when the values cannot all be had: no resolver is configured, the
+   * resolver throws, or a value is missing, empty or not a string, number or
+   * boolean. The caller treats that as a failed send attempt, so a message
+   * that still has a placeholder is never handed to the email adapter. The
+   * errors name variables and never quote a value.
+   */
+  private async resolveSendTimeValues(email: BaseEmailDocument, req?: PayloadRequest): Promise<Record<string, string>> {
+    const secret = this.payload.secret
+    if (!secret) {
+      return {}
+    }
+
+    const names = findSendTimeVariables(secret, email.subject, email.html, email.text)
+    if (names.length === 0) {
+      return {}
+    }
+
+    const resolver = this.config.resolveSendTimeVariables
+    if (!resolver) {
+      throw new Error(
+        `The email uses send-time variables (${names.join(', ')}) but the mailing plugin has no resolveSendTimeVariables option to get their values from`,
+      )
+    }
+
+    let resolved: unknown
+    try {
+      resolved = await resolver({ email, names, payload: this.payload, ...(req ? { req } : {}) })
+    } catch (error) {
+      throw new Error(
+        `resolveSendTimeVariables failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        { cause: error },
+      )
+    }
+
+    const values: Record<string, string> = {}
+    const missing: string[] = []
+    for (const name of names) {
+      const value = resolved && typeof resolved === 'object' ? (resolved as Record<string, unknown>)[name] : undefined
+      if ((typeof value === 'string' && value !== '') || typeof value === 'number' || typeof value === 'boolean') {
+        values[name] = String(value)
+      } else {
+        missing.push(name)
+      }
+    }
+    if (missing.length > 0) {
+      throw new Error(`resolveSendTimeVariables returned no usable value for: ${missing.join(', ')}`)
+    }
+
+    return values
+  }
+
+  /**
    * Sanitizes a display name for use in email headers to prevent header injection
    * Uses the centralized sanitization utility with quote escaping for headers
    */
@@ -1151,6 +1210,7 @@ export class MailingService implements IMailingService {
     emailId: string,
     expectedStatus: 'failed' | 'pending' = 'pending',
     expectedAttempts?: null | number,
+    options: ProcessEmailItemOptions = {},
   ): Promise<void> {
     // Win the atomic claim before doing any work; if a concurrent run already
     // claimed this row, skip it so the email is never sent twice.
@@ -1159,12 +1219,35 @@ export class MailingService implements IMailingService {
       return
     }
 
+    // The values of this attempt's send-time variables. They exist only in
+    // this call: the message built from them goes to the email adapter and is
+    // not stored, and the error handling below removes them from any error
+    // text before it is logged or written to the email.
+    let sendTimeValues: Record<string, string> = {}
+
     try {
       const email = await this.payload.findByID({
         id: emailId,
         collection: this.emailsCollection,
         depth: 1,
       }) as BaseEmailDocument
+
+      // Asked again on every attempt, so a retry gets the current values and
+      // a process that never saw the original send can still make it.
+      sendTimeValues = await this.resolveSendTimeValues(email, options.req)
+      const secret = this.payload.secret
+      const fill = (part: string, escape: boolean): string =>
+        fillSendTimeVariables(secret, part, sendTimeValues, escape)
+      const hasSendTimeValues = Object.keys(sendTimeValues).length > 0
+      const subject = hasSendTimeValues && typeof email.subject === 'string' ? fill(email.subject, false) : email.subject
+      // Escaped in the HTML body only, the same split as for the variables the
+      // template engine substituted when the email was created.
+      const html = hasSendTimeValues && typeof email.html === 'string' ? fill(email.html, true) : email.html
+      const text = hasSendTimeValues && typeof email.text === 'string' ? fill(email.text, false) : email.text
+      // A value that itself is a placeholder would leave one in the message.
+      if (hasSendTimeValues && findSendTimeVariables(secret, subject, html, text).length > 0) {
+        throw new Error('resolveSendTimeVariables returned a send-time placeholder as a value')
+      }
 
       // Combine from and fromName for nodemailer using proper sanitization
       let fromField: string
@@ -1178,12 +1261,13 @@ export class MailingService implements IMailingService {
         bcc: email.bcc || undefined,
         cc: email.cc || undefined,
         from: fromField,
-        html: email.html,
+        html,
         replyTo: email.replyTo || undefined,
         // The stored subject is whatever the template rendered or the caller
-        // passed; as a header it must be a single line.
-        subject: typeof email.subject === 'string' ? stripLineBreaks(email.subject) : email.subject,
-        text: email.text || undefined,
+        // passed, and may now hold a send-time value; as a header it must be a
+        // single line.
+        subject: typeof subject === 'string' ? stripLineBreaks(subject) : subject,
+        text: text || undefined,
         to: email.to,
       }
 
@@ -1203,7 +1287,10 @@ export class MailingService implements IMailingService {
       // Call beforeSend hook if configured
       if (this.config.beforeSend) {
         try {
-          mailOptions = await this.config.beforeSend(mailOptions, email)
+          mailOptions = await this.config.beforeSend(mailOptions, email, {
+            payload: this.payload,
+            ...(options.req ? { req: options.req } : {}),
+          })
 
           // Validate required properties remain intact after hook execution
           if (!mailOptions.from) {
@@ -1219,7 +1306,16 @@ export class MailingService implements IMailingService {
             throw new Error('beforeSend hook must not remove both "html" and "text" properties')
           }
         } catch (error) {
-          this.logger.error('Error in beforeSend hook:', error)
+          // The hook was given the message with its send-time values. When
+          // there are any, only the error's message is logged, with the values
+          // taken out; the error object could carry them anywhere.
+          if (hasSendTimeValues) {
+            this.logger.error(
+              `Error in beforeSend hook: ${redactSendTimeValues(error instanceof Error ? error.message : 'Unknown error', sendTimeValues)}`,
+            )
+          } else {
+            this.logger.error('Error in beforeSend hook:', error)
+          }
           throw new Error(`beforeSend hook failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
         }
       }
@@ -1235,11 +1331,15 @@ export class MailingService implements IMailingService {
     } catch (error) {
       const attempts = await this.incrementAttempts(emailId)
       const willRetry = attempts < this.getMaxAttempts()
+      // A mail transport or a beforeSend hook can quote the message in its
+      // error, so send-time values are taken out before the text is stored.
+      const hadSendTimeValues = Object.keys(sendTimeValues).length > 0
+      const errorMessage = redactSendTimeValues(error instanceof Error ? error.message : 'Unknown error', sendTimeValues)
 
       await this.writeOutcome(
         emailId,
         {
-          error: error instanceof Error ? error.message : 'Unknown error',
+          error: errorMessage,
           lastAttemptAt: new Date(),
           status: willRetry ? 'pending' : 'failed',
         },
@@ -1253,7 +1353,11 @@ export class MailingService implements IMailingService {
       if (willRetry) {
         await this.scheduleRetry(emailId, attempts)
       } else {
-        this.logger.error(`Email ${emailId} failed permanently after ${attempts} attempts:`, error)
+        // The error object is only logged when it cannot hold a send-time value.
+        this.logger.error(
+          `Email ${emailId} failed permanently after ${attempts} attempts:`,
+          hadSendTimeValues ? errorMessage : error,
+        )
       }
       return
     }

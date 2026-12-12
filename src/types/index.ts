@@ -1,4 +1,4 @@
-import type { CollectionConfig, Payload,RichTextField, SendEmailOptions } from 'payload'
+import type { CollectionConfig, Payload, PayloadRequest, RichTextField, SendEmailOptions } from 'payload'
 
 import type { InternalLinkResolver } from '../utils/richTextSerializer.js'
 
@@ -68,7 +68,51 @@ export type TemplateRendererHook = (template: string, variables: Record<string, 
 
 export type TemplateEngine = 'liquidjs' | 'mustache' | 'simple'
 
-export type BeforeSendHook = (options: SendEmailOptions, email: BaseEmailDocument) => Promise<SendEmailOptions> | SendEmailOptions
+/** What `beforeSend` gets as its third argument. */
+export interface BeforeSendContext {
+  payload: Payload
+  /**
+   * The request of the job run that sends the email. Absent when the send was
+   * started by `processEmails()` or `retryFailedEmails()`, which have none.
+   */
+  req?: PayloadRequest
+}
+
+/**
+ * Called for every send attempt, right before the message goes to the email
+ * adapter, with the message and the stored email. The message already has its
+ * send-time variables filled in. What the hook returns is sent and not stored.
+ */
+export type BeforeSendHook = (
+  options: SendEmailOptions,
+  email: BaseEmailDocument,
+  context: BeforeSendContext,
+) => Promise<SendEmailOptions> | SendEmailOptions
+
+export interface ResolveSendTimeVariablesArgs {
+  /**
+   * The stored email, read with `depth: 1` and without access control, so its
+   * relationship fields hold the related documents.
+   */
+  email: BaseEmailDocument
+  /** The send-time variables this email uses, each once. */
+  names: string[]
+  payload: Payload
+  /**
+   * The request of the job run that sends the email. Absent when the send was
+   * started by `processEmails()` or `retryFailedEmails()`, which have none.
+   */
+  req?: PayloadRequest
+}
+
+/**
+ * Returns the values of an email's send-time variables, keyed by name. A value
+ * is a non-empty string, a number or a boolean. Throwing, or leaving a name
+ * out, fails the send attempt.
+ */
+export type SendTimeVariablesResolver = (
+  args: ResolveSendTimeVariablesArgs,
+) => Promise<Record<string, unknown>> | Record<string, unknown>
 
 /**
  * A reusable email layout. The rendered template body is injected into the
@@ -170,6 +214,21 @@ export interface MailingPluginConfig {
    * hook, internal links render as plain text.
    */
   resolveInternalLink?: InternalLinkResolver
+  /**
+   * Supplies the values of send-time variables: template variables that
+   * `sendEmail` was told (`template.sendTimeVariables`) to keep out of the
+   * database, such as an access token in a link. The stored email has a
+   * placeholder where the value goes. This function is called on every send
+   * attempt, in whichever process makes it, and its values go into the message
+   * that is handed to the email adapter: HTML-escaped in the HTML body, as they
+   * are in the text body and the subject.
+   *
+   * When it throws, or returns no value for a variable the email uses, the
+   * attempt fails and is retried like a failed delivery. The message of an
+   * error it throws is stored in the email's `error` field, so keep secrets
+   * out of it.
+   */
+  resolveSendTimeVariables?: SendTimeVariablesResolver
   retryAttempts?: number
   retryDelay?: number
   richTextEditor?: RichTextField['editor']
@@ -235,6 +294,14 @@ export interface RetryFailedEmailsOptions {
   onlyWithAttemptsLeft?: boolean
 }
 
+export interface ProcessEmailItemOptions {
+  /**
+   * The request this send runs in (the job run's), handed on to
+   * `resolveSendTimeVariables` and `beforeSend`.
+   */
+  req?: PayloadRequest
+}
+
 export interface MailingService {
   /**
    * Sends one email if it can be claimed: it must still have `expectedStatus`
@@ -246,6 +313,7 @@ export interface MailingService {
     emailId: string,
     expectedStatus?: 'failed' | 'pending',
     expectedAttempts?: null | number,
+    options?: ProcessEmailItemOptions,
   ): Promise<void>
   processEmails(): Promise<void>
   renderTemplate(templateSlug: string, variables: TemplateVariables): Promise<{ html: string; subject: string; text: string }>

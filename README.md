@@ -229,7 +229,7 @@ await sendEmail(payload, { data: { to: 'ada@example.com', subject: 'Hi', html: '
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `template` | `{ slug: string; variables?: Record<string, any> }` | none | Renders the stored template with this slug. Its subject, HTML and text replace any `subject`, `html` and `text` in `data`. |
+| `template` | `{ slug: string; variables?: Record<string, any>; sendTimeVariables?: string[] }` | none | Renders the stored template with this slug. Its subject, HTML and text replace any `subject`, `html` and `text` in `data`. `sendTimeVariables` names variables whose values are not stored. See [Secrets in an email](#secrets-in-an-email). |
 | `data` | object | none | Fields of the `emails` document to create. See the next table. |
 | `req` | `PayloadRequest` | none | The request of the operation this send belongs to. The email then joins that request's database transaction. See [Sending from a hook](#sending-from-a-hook). |
 | `processImmediately` | `boolean` | `false` | Send before returning, without waiting for the job runner. If the delivery fails, `sendEmail` throws an `ImmediateProcessingError` (exported by the package), and the email stays stored with a retry job that the job runner has to run. See [synchronous sends](https://github.com/xtr-dev/payload-mailing/blob/main/docs/reference.md#synchronous-sends). |
@@ -267,6 +267,8 @@ can be passed in `data` too, and `sendEmail<Email>(...)` with your generated
 | The template slug does not exist | `Template not found: <slug>` |
 | A variable that the template marks as required is missing, `null` or `''` | `Missing required template variable(s) for template "<slug>": <names>` |
 | `subject` or `html` is missing in a send without a template | `Fields "subject" and "html" are required when sending direct emails without a template` |
+| `template.sendTimeVariables` is used without the plugin option `resolveSendTimeVariables` | `sendEmail was given template.sendTimeVariables, but the mailing plugin has no resolveSendTimeVariables option ...` |
+| A name in `template.sendTimeVariables` is not a plain variable name | `Invalid send-time variable name(s): <names>. ...` |
 | The plugin is not in the Payload config | `Mailing plugin not initialized. ...` |
 
 With `strictTemplates: true` it also throws a `TemplateRenderError` (exported
@@ -304,6 +306,75 @@ Without `req`, the email is stored on its own and is sent even when the
 operation around it rolls back. The same happens on a database without
 transactions (SQLite by default, MongoDB without a replica set), where the
 plugin logs one warning at startup.
+
+### Secrets in an email
+
+The `emails` collection stores the rendered subject, body and variables of
+every email, and whoever can read the collection can read them. For a value
+that only the recipient may see, such as the access token in an order link or
+a sign-in link, name the variable in `template.sendTimeVariables`. The email
+is then stored with a placeholder in its place, and the plugin asks your
+`resolveSendTimeVariables` function for the value each time it sends the
+email: on the first attempt, on every retry, and in whichever process runs
+the job.
+
+This example sends an order confirmation whose link holds the order's access
+token. The template contains
+`{{ siteUrl }}/orders/{{ orderNumber }}?t={{ orderToken }}`. The emails
+collection has an `order` relationship, so the function can find the order
+again:
+
+```typescript
+import { Emails, mailingPlugin, sendEmail } from '@xtr-dev/payload-mailing'
+
+// In the Payload config
+mailingPlugin({
+  collections: {
+    emails: {
+      fields: [...Emails.fields, { name: 'order', type: 'relationship', relationTo: 'orders' }],
+    },
+  },
+  resolveSendTimeVariables: ({ email }) => {
+    // The email is read with depth 1, so `order` is the order document.
+    const order = (email as { order?: { accessToken: string; customerEmail: string } | null }).order
+    if (!order || typeof order !== 'object') {
+      throw new Error('The order this email is about no longer exists')
+    }
+    // Staff who can create emails could address one to themselves and link
+    // it to someone else's order. The token only goes to the order's customer.
+    const recipients = [...email.to, ...(email.cc ?? []), ...(email.bcc ?? [])]
+    if (recipients.some((address) => address !== order.customerEmail)) {
+      throw new Error('An order link is only sent to the address on its order')
+    }
+    return { orderToken: order.accessToken }
+  },
+})
+
+// Where the order is paid
+await sendEmail(payload, {
+  template: {
+    slug: 'order-confirmation',
+    variables: { orderNumber: order.orderNumber, siteUrl: 'https://shop.example.com' },
+    sendTimeVariables: ['orderToken'],
+  },
+  data: { to: order.customerEmail, order: order.id },
+})
+```
+
+The stored email, and so the admin panel and the API, shows
+`https://shop.example.com/orders/A-1001?t=~~send-time.orderToken.5f0c...~~`.
+The customer gets the link with the token. The job that sends the email
+holds the email's ID and attempt count, and no variables.
+
+If the function throws, or returns no value for a variable the email uses,
+that attempt fails like a failed delivery: nothing is sent, the error is
+stored on the email, and the attempt is retried. The message of an error
+your function throws is stored in the email's `error` field, so keep the
+secret out of it.
+
+[docs/templates.md](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#send-time-variables)
+has the rules for the template, the escaping, and what the placeholder does
+not protect against.
 
 ## Templates
 
@@ -502,13 +573,14 @@ use the Local API, which skips access control.
 
 | Grant | Consequence |
 | --- | --- |
-| `emails.read` | Shows every email with its recipients, variables and rendered body. These often hold sign-in links, reset links and one-time codes, so a user who can read them can take over other accounts. |
+| `emails.read` | Shows every email with its recipients, variables and rendered body. These often hold sign-in links, reset links and one-time codes, so a user who can read them can take over other accounts. Keep such values out of the collection with [send-time variables](#secrets-in-an-email). |
 | `emails.create`, `emails.update` | Creating an `emails` document through the API queues it for sending, and so does setting one back to `pending`. Whoever has these can send mail from your domain. The quick start leaves both denied. |
 | `templates.read`, `templates.delete` | Shows the templates in the admin panel, and lets a user remove one. A send that names a deleted template throws. |
 | `templates.create`, `templates.update` | Controls the wording and links of the mail you send, and allows `\| raw` on a variable. The preview needs one of the two. |
 
 Emails are kept forever, including `variables`, `html` and `text`. Nothing
-redacts or deletes them, and there is no option to skip storing. Delete old
+deletes them, and there is no option to skip storing. The only values that
+are not stored are those of [send-time variables](#secrets-in-an-email). Delete old
 ones yourself, for example from a scheduled task. This call deletes emails
 that were sent or failed more than 30 days ago and leaves the others alone:
 
@@ -607,7 +679,8 @@ has all of them, every export of the package, and the less common
 | `processingTimeout` | `number` (ms) | `900000` | How long an email may stay `processing` before `retryFailedEmails` releases it. |
 | `strictTemplates` | `boolean` | `false` | With `true`, `sendEmail` throws a `TemplateRenderError` for a template that does not render. With `false` the email is sent with the broken tags visible. `false` is the default to stay compatible with earlier releases. Use `true` in a new project. |
 | `layouts`, `defaultLayout` | object, `string` | none | HTML around the template body. See [Templates](#templates). |
-| `beforeSend` | `(options, email) => options` | none | Changes the outgoing message right before each delivery attempt, for example to add [attachments](https://github.com/xtr-dev/payload-mailing/blob/main/docs/recipes.md#attachments). If it throws, the attempt counts as a failed send and is retried like one. |
+| `beforeSend` | `(options, email, { payload, req }) => options` | none | Changes the outgoing message right before each delivery attempt, for example to add [attachments](https://github.com/xtr-dev/payload-mailing/blob/main/docs/recipes.md#attachments). If it throws, the attempt counts as a failed send and is retried like one. |
+| `resolveSendTimeVariables` | `({ email, names, payload, req }) => values` | none | Returns the values of the variables a send named in `template.sendTimeVariables`. Called on every delivery attempt. See [Secrets in an email](#secrets-in-an-email). |
 
 ## Troubleshooting
 
