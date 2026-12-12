@@ -60,7 +60,7 @@ The rich-text content cannot hold images: an image uploaded in the editor is
 left out of the email. Use an absolute URL to a file you host, in one of two
 places. A logo that every email shares goes in a layout, which is plain HTML
 in the plugin config. An image that differs per email is passed as a variable
-and written as `{{ photo | raw }}` in the content.
+and written as `{{ photo | raw }}` in the content (`{{{ photo }}}` with Mustache).
 
 ```typescript
 // Plugin options: a layout around every template

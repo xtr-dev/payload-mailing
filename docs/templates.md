@@ -55,11 +55,11 @@ a nested path. Templates without declared variables accept anything.
 
 | Where | What happens to a variable's value |
 | --- | --- |
-| HTML body | HTML-escaped. Write `{{ value \| raw }}` (LiquidJS) or `{{{ value }}}` (Mustache) to insert it as markup. |
+| HTML body | HTML-escaped. Write `{{ value \| raw }}` (LiquidJS) or `{{{ value }}}` (Mustache) to insert it as markup. The `'simple'` engine has no way to do that. |
 | Plain-text body, subject | Inserted as is. |
 | HTML layout | HTML-escaped, with no raw opt-out. Only `{{ content }}`, the rendered body, is inserted as markup. |
 
-Use `| raw` only on values your own code produced. Text that an editor types
+Use `| raw` or `{{{ }}}` only on values your own code produced. Text that an editor types
 in the content field is always escaped, so an editor cannot add HTML tags by
 typing them. LiquidJS `{% echo value %}` is escaped like `{{ value }}`.
 
@@ -209,8 +209,8 @@ Set `templateEngine` to pick the syntax:
 | Engine | Syntax | Notes |
 | --- | --- | --- |
 | `'liquidjs'` (default) | `{{ user.name }}`, `{% if %}`, filters | The engine the rest of this page describes. |
-| `'mustache'` | `{{ name }}`, `{{{ raw }}}`, sections | No filters. |
-| `'simple'` | `{{name}}` only | No spaces inside the braces, no dotted names, no logic. An unknown name is left in the text. |
+| `'mustache'` | `{{ name }}`, `{{{ name }}}` for markup, sections | No filters, so `\| raw` does not exist here. |
+| `'simple'` | `{{name}}` only | No spaces inside the braces, no dotted names, no logic. An unknown name is left in the text. A value in the HTML body is always escaped. |
 
 For any other engine, pass `templateRenderer: (template, variables) => string`
 (it may return a promise). The plugin calls it separately for the subject, the
