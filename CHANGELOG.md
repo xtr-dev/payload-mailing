@@ -2,6 +2,20 @@
 
 Releases up to v0.6.0, and notes written before the switch to generated changelogs, are in [changelog/HISTORY.md](changelog/HISTORY.md).
 
+## [0.11.0](https://github.com/xtr-dev/payload-mailing/compare/v0.10.1...v0.11.0) - 2026-12-12
+
+### Features
+- send-time variables that are resolved per send attempt and never stored ([#193](https://github.com/xtr-dev/payload-mailing/issues/193)) ([c446d4b](https://github.com/xtr-dev/payload-mailing/commit/c446d4b993f9e6d5e5ee97b5766b6b650cc1fffd))
+
+### Fixes
+- record a failed attempt although a host hook throws on the attempt count ([#194](https://github.com/xtr-dev/payload-mailing/issues/194)) ([2f76f46](https://github.com/xtr-dev/payload-mailing/commit/2f76f4655145a962ac2d53e4cb05867da2f4d2ed))
+
+### Other
+- name the 0.11.0 section in UPGRADING ([#195](https://github.com/xtr-dev/payload-mailing/issues/195)) ([b2e3ece](https://github.com/xtr-dev/payload-mailing/commit/b2e3ece04cfdd459066eb6a09330b97739f0d1bc))
+- say when status hooks on the emails collection run twice ([#192](https://github.com/xtr-dev/payload-mailing/issues/192)) ([f9946f3](https://github.com/xtr-dev/payload-mailing/commit/f9946f3122aba38c513d5e28a6b05ddd27c11dbc))
+- add UPGRADING.md with upgrade notes for 0.5.0 to 0.10.1 ([#191](https://github.com/xtr-dev/payload-mailing/issues/191)) ([58e9a83](https://github.com/xtr-dev/payload-mailing/commit/58e9a837e8e8b3524e4b0d20e9209b1b305e5af5))
+- link the docs badge to plugins.xtr.dev ([#190](https://github.com/xtr-dev/payload-mailing/issues/190)) ([91bfb3c](https://github.com/xtr-dev/payload-mailing/commit/91bfb3c33b2d02f451ff1877ce0065caaa5f88af))
+
 ## [0.10.1](https://github.com/xtr-dev/payload-mailing/compare/v0.10.0...v0.10.1) - 2026-12-11
 
 ### Fixes
