@@ -25,8 +25,9 @@ you already configured for Payload and adds:
   `{{ firstName }}` ([LiquidJS](https://liquidjs.com/) syntax) and a live preview;
 - an `emails` collection that records every email with its status and last error;
 - background sending through Payload's job queue, with retries after a failed send;
-- scheduled sends, and optional layouts: HTML from the plugin config that
-  wraps every template body, for a shared header and footer.
+- scheduled sends;
+- optional layouts: HTML in the plugin config that wraps the body of a
+  template, for a shared header and footer.
 
 It is meant for mail that your application sends because something happened,
 such as a welcome mail, an order confirmation or an invitation. One email is
@@ -39,7 +40,7 @@ verification mails do not go through it unless you add a
 ```typescript
 import { sendEmail } from '@xtr-dev/payload-mailing'
 
-// Stores the email and queues a job. Your job runner runs the job, which sends it.
+// Stores the email and queues a Payload job. The job sends the email when your app runs its job queue.
 await sendEmail(payload, {
   template: { slug: 'welcome', variables: { firstName: 'Ada' } },
   data: { to: 'ada@example.com' }, // fields of the stored email: to, cc, scheduledAt, ...
@@ -72,8 +73,8 @@ PayloadCMS ^3.37.0 · Node.js ^18.20.2 || >=20.9.0
   admin preview.
 - **Email adapter:** any, for example `@payloadcms/email-nodemailer`.
 - **Database:** Payload's Postgres, SQLite or MongoDB adapter. The tests of
-  claiming and transactions run on SQLite, Postgres 16 and a MongoDB 7
-  replica set, the rest of the suite on SQLite. Another adapter has a weaker
+  transactions and of sending an email only once run on SQLite, Postgres 16
+  and a MongoDB 7 replica set, the rest of the suite on SQLite. Another adapter has a weaker
   guarantee against double sends (see [Delivery guarantees](#delivery-guarantees)).
 - **Template engines:** LiquidJS is the default and Mustache is an
   alternative. Both packages are installed with the plugin by default.
@@ -251,8 +252,9 @@ Fields in `data`:
 Addresses must be plain, such as `ada@example.com`. `sendEmail` throws on the
 `Name <address>` form and on a domain without a dot, such as
 `user@localhost`. Fields that you [added to the collection](#collection-overrides-and-status-hooks)
-can be passed in `data` too, and `sendEmail<Email>(...)` with your generated
-`Email` type checks them.
+can be passed in `data` too. In TypeScript, call `sendEmail<Email>(...)` with
+the `Email` type from your `payload-types.ts` for that: without the type
+argument the compiler rejects a field the plugin does not define.
 
 ### Return value and errors
 
@@ -350,8 +352,9 @@ mailingPlugin({
   },
 })
 
-// Where the order is paid
-await sendEmail(payload, {
+// Where the order is paid. `Email` is the generated type from your
+// payload-types.ts. Without it TypeScript rejects the `order` field.
+await sendEmail<Email>(payload, {
   template: {
     slug: 'order-confirmation',
     variables: { orderNumber: order.orderNumber, siteUrl: 'https://shop.example.com' },
@@ -458,10 +461,11 @@ job is queued for `retryDelay` later (default 5 minutes). After
 
 A job runner covers sending and retries, but not a crash. If the process dies
 in the middle of a send, the email stays `processing` and no job picks it up
-again. `retryFailedEmails` releases an email that has been `processing` for
-longer than `processingTimeout` (default 15 minutes). It counts the
-interrupted send as a failed attempt and queues a retry job. All three are
-[plugin options](#reference).
+again. `retryFailedEmails`, a function the package exports, releases an
+email that has been `processing` for longer than `processingTimeout`
+(default 15 minutes). It counts the interrupted send as a failed attempt and
+queues a retry job. `retryDelay`, `retryAttempts` and `processingTimeout`
+are [plugin options](#reference).
 
 An email can also be `pending` without a job, for example when queueing the
 job failed on a database without transactions. `retryFailedEmails` queues a
@@ -517,7 +521,7 @@ sends the `Authorization: Bearer` header by itself when the project has a
 
 | Call | What it does | When |
 | --- | --- | --- |
-| `retryFailedEmails(payload, { onlyWithAttemptsLeft: true })` | Releases emails stuck in `processing`, and queues a job for due `pending` emails that have none. Also retries `failed` emails that have attempts left, which happens only after you raise `retryAttempts`. Sends no `pending` emails itself. | On a schedule, next to a job runner, as in the route above. |
+| `retryFailedEmails(payload, { onlyWithAttemptsLeft: true })` | Releases emails stuck in `processing`, and queues a job for due `pending` emails that have none. Also retries `failed` emails that have attempts left, which happens only after you raise `retryAttempts`. Sends no `pending` emails itself. | On a schedule, next to a job runner, as in [Recommended production setup](#recommended-production-setup). |
 | `processAllEmails(payload)` | Does what the first row does, and sends up to 50 due `pending` emails itself. An email is due when its `scheduledAt` and its retry delay have passed. | On a schedule when you have no job runner at all. The queued jobs are then never run and stay in `payload-jobs`. |
 | `retryFailedEmails(payload)` | Gives up to 20 `failed` emails one more attempt, including those that used all their attempts. | By hand, after you fixed the cause, such as an outage at the mail provider. Never on a schedule: it would resend a permanently failing email on every call. |
 
@@ -525,8 +529,9 @@ sends the `Authorization: Bearer` header by itself when the project has a
 
 Before each send attempt, the job or function call claims the email by
 changing `pending` to `processing` in one conditional database statement.
-When several jobs and calls of the functions above reach the same email at
-the same moment, one of them sends it and the others skip it.
+When several jobs and calls of `retryFailedEmails` or `processAllEmails`
+reach the same email at the same moment, one of them sends it and the others
+skip it.
 
 An email is still sent twice when the message was delivered and the email was
 not recorded as `sent`:
@@ -581,7 +586,7 @@ use the Local API, which skips access control.
 Emails are kept forever, including `variables`, `html` and `text`. Nothing
 deletes them, and there is no option to skip storing. The only values that
 are not stored are those of [send-time variables](#secrets-in-an-email). Delete old
-ones yourself, for example from a scheduled task. This call deletes emails
+emails yourself, for example from a scheduled task. This call deletes emails
 that were sent or failed more than 30 days ago and leaves the others alone:
 
 ```typescript
@@ -615,14 +620,14 @@ start, for the reason given under [Limits](#limits). `versions` without
 drafts works.
 
 To react to a send or a failure, add your own `afterChange` hook to the
-emails collection that way. It runs once when the email is created, with
+emails collection, with `Emails.hooks` spread in. It runs once when the email is created, with
 status `pending`, and then for these updates:
 
 - A delivered email: once, from `processing` to `sent`.
 - A failed attempt: once, from `processing` to `pending`, or to `failed`
   after the last attempt. `doc.attempts` is one higher than
   `previousDoc.attempts`, and `doc.error` holds the send error.
-- A stuck email that `retryFailedEmails` or `processEmails` releases: once,
+- A stuck email that `retryFailedEmails` or `processAllEmails` releases: once,
   from `processing` to `pending`, or to `failed` when it has no attempts left.
 
 It does not run when an email is claimed (`pending` to `processing`), because
@@ -647,7 +652,7 @@ are recorded the same way.
 - **`sent` means the adapter accepted the message.** There is no bounce,
   delivery or open tracking.
 - **Templates are not localised.** Use one template per language. The
-  `locale` option only affects the date and currency filters.
+  plugin option `locale` only affects the date and currency filters.
 - **Images uploaded in the editor are left out of the email, and attachments
   are not stored.** The [recipes](https://github.com/xtr-dev/payload-mailing/blob/main/docs/recipes.md)
   show a logo in a layout and attachments added in `beforeSend`.
