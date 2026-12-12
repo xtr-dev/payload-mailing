@@ -10,18 +10,11 @@ export { createEmailTemplatesCollection, default as EmailTemplates } from './col
 export { mailingJobs } from './jobs/index.js'
 
 export type { ProcessEmailJobInput } from './jobs/processEmailJob.js'
-// Main plugin export. `mailingPluginDefault` is a second name for the same
-// function, kept because hosts may import it.
-export { mailingPlugin, mailingPlugin as mailingPluginDefault } from './plugin.js'
+// Main plugin export
+export { mailingPlugin } from './plugin.js'
 
-// Main email sending function. `sendEmailDefault` is a second name for the
-// same function, kept because hosts may import it.
-export {
-  ImmediateProcessingError,
-  sendEmail,
-  sendEmail as sendEmailDefault,
-  type SendEmailOptions,
-} from './sendEmail.js'
+// Main email sending function
+export { ImmediateProcessingError, sendEmail, type SendEmailOptions } from './sendEmail.js'
 
 // Services
 export { MailingService } from './services/MailingService.js'
@@ -44,7 +37,7 @@ export {
 } from './utils/helpers.js'
 
 // Job scheduling utilities
-export { ensureEmailJob, findExistingJobs, updateEmailJobRelationship } from './utils/jobScheduler.js'
+export { ensureEmailJob } from './utils/jobScheduler.js'
 
 // Per-part (HTML vs. plain-text) template variable values
 export { type EmailPart, isPerPartValue, perPart, type PerPartValue } from './utils/perPart.js'

@@ -90,26 +90,11 @@ export async function findEmailJobs(
 }
 
 /**
- * Finds the `process-email` jobs for a given email that can still run: not
- * completed and not failed for good (see {@link findEmailJobs}). A job that is
- * queued, waiting for its `waitUntil`, retrying or currently running counts.
- * ensureEmailJob uses this to avoid queueing a duplicate, so an email set back
- * to `pending` gets a new job even when its earlier jobs are kept as history.
- */
-export async function findExistingJobs(
-  payload: Payload,
-  emailId: number | string,
-  req?: PayloadRequest,
-): Promise<{ docs: any[], totalDocs: number }> {
-  return findEmailJobs(payload, emailId, { includeFinished: false, req })
-}
-
-/**
  * Ensures a processing job exists for an email
  * Creates one if it doesn't exist, or returns existing job IDs
  *
  * Duplicate prevention works by querying for existing process-email jobs
- * before queueing a new one (see findExistingJobs). There is no database-level
+ * before queueing a new one (see findEmailJobs). There is no database-level
  * uniqueness constraint on the payload-jobs collection, because this plugin
  * does not own or configure that collection. As a result this check is NOT
  * fully atomic: two calls running concurrently can both observe "no existing
@@ -161,8 +146,14 @@ export async function ensureEmailJob(
     expectedAttempts === undefined ||
     typeof job?.input?.attempts !== 'number' ||
     job.input.attempts === expectedAttempts
+  // Finished jobs are left out, so an email set back to `pending` gets a new
+  // job even when its earlier jobs are kept as history. A job that is queued,
+  // waiting for its `waitUntil`, retrying or currently running counts.
   const findUsableJobs = async () => {
-    const { docs } = await findExistingJobs(payload, normalizedEmailId, options?.req)
+    const { docs } = await findEmailJobs(payload, normalizedEmailId, {
+      includeFinished: false,
+      req: options?.req,
+    })
     const usable = docs.filter(servesThisAttempt)
     return { docs: usable, totalDocs: usable.length }
   }
@@ -214,46 +205,5 @@ export async function ensureEmailJob(
     const errorMessage = String(createError)
     logger.error(`Job creation error for email ${normalizedEmailId}: ${errorMessage}`)
     throw new Error(`Failed to create job for email ${normalizedEmailId}: ${errorMessage}`)
-  }
-}
-
-/**
- * Updates an email document to include job IDs in the relationship field
- */
-export async function updateEmailJobRelationship(
-  payload: Payload,
-  emailId: number | string,
-  jobIds: (number | string)[],
-  collectionSlug: string = 'emails'
-): Promise<void> {
-  try {
-    const normalizedEmailId = String(emailId)
-    const normalizedJobIds = jobIds.map(id => String(id))
-
-    // Get current jobs to avoid overwriting
-    const currentEmail = await payload.findByID({
-      id: normalizedEmailId,
-      collection: collectionSlug,
-    })
-
-    // Extract IDs from job objects or use the value directly if it's already an ID
-    // Jobs can be populated (objects with id field) or just IDs (strings/numbers)
-    const currentJobs = (currentEmail.jobs || []).map((job: any) =>
-      typeof job === 'object' && job !== null && job.id ? String(job.id) : String(job)
-    )
-    const allJobs = [...new Set([...currentJobs, ...normalizedJobIds])] // Deduplicate with normalized strings
-
-    await payload.update({
-      id: normalizedEmailId,
-      collection: collectionSlug,
-      data: {
-        jobs: allJobs
-      }
-    })
-  } catch (error) {
-    const normalizedEmailId = String(emailId)
-    const logger = createContextLogger(payload, 'JOB_SCHEDULER')
-    logger.error(`Failed to update email ${normalizedEmailId} with job relationship:`, error)
-    throw error
   }
 }
