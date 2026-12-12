@@ -2,6 +2,19 @@
 
 Releases up to v0.6.0, and notes written before the switch to generated changelogs, are in [changelog/HISTORY.md](changelog/HISTORY.md).
 
+## [0.13.0](https://github.com/xtr-dev/payload-mailing/compare/v0.12.0...v0.13.0) - 2026-12-12
+
+### Breaking
+- remove five leftover public exports ([#200](https://github.com/xtr-dev/payload-mailing/issues/200)) ([6069e69](https://github.com/xtr-dev/payload-mailing/commit/6069e69e83e39fb221f0c4f4d04be6ae9dfb63d2))
+
+### Fixes
+- stop publishing declaration maps that point at unpublished sources ([#201](https://github.com/xtr-dev/payload-mailing/issues/201)) ([da3c915](https://github.com/xtr-dev/payload-mailing/commit/da3c915e896b5ba064589f962d31b9d50ddb3dd0))
+
+### Other
+- name the 0.13.0 section in the upgrade guide ([#203](https://github.com/xtr-dev/payload-mailing/issues/203)) ([51ca43f](https://github.com/xtr-dev/payload-mailing/commit/51ca43f783666241744358d04bde0fb296dc8cdb))
+- say per template engine how a value is inserted as markup ([#202](https://github.com/xtr-dev/payload-mailing/issues/202)) ([88e04b0](https://github.com/xtr-dev/payload-mailing/commit/88e04b0b0f92212ae8ad16d0b99466aeb12cc72c))
+- add knip and remove unused files, exports and dev dependencies ([#199](https://github.com/xtr-dev/payload-mailing/issues/199)) ([548fbdd](https://github.com/xtr-dev/payload-mailing/commit/548fbdd399b189f6ec436de7dde90c50a43a6c88))
+
 ## [0.12.0](https://github.com/xtr-dev/payload-mailing/compare/v0.11.0...v0.12.0) - 2026-12-12
 
 ### Features

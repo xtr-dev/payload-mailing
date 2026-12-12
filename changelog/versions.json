@@ -3,6 +3,76 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.13.0",
+      "date": "2026-12-12",
+      "commit": "51ca43f",
+      "breaking": true,
+      "groups": {
+        "breaking": [
+          {
+            "type": "feat",
+            "scope": null,
+            "description": "remove five leftover public exports (#200)",
+            "commit": "6069e69",
+            "hash": "6069e69e83e39fb221f0c4f4d04be6ae9dfb63d2",
+            "breaking": true,
+            "notes": []
+          }
+        ],
+        "features": [
+          {
+            "type": "feat",
+            "scope": null,
+            "description": "remove five leftover public exports (#200)",
+            "commit": "6069e69",
+            "hash": "6069e69e83e39fb221f0c4f4d04be6ae9dfb63d2",
+            "breaking": true,
+            "notes": []
+          }
+        ],
+        "fixes": [
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "stop publishing declaration maps that point at unpublished sources (#201)",
+            "commit": "da3c915",
+            "hash": "da3c915e896b5ba064589f962d31b9d50ddb3dd0",
+            "breaking": false,
+            "notes": []
+          }
+        ],
+        "other": [
+          {
+            "type": "docs",
+            "scope": null,
+            "description": "name the 0.13.0 section in the upgrade guide (#203)",
+            "commit": "51ca43f",
+            "hash": "51ca43f783666241744358d04bde0fb296dc8cdb",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "docs",
+            "scope": null,
+            "description": "say per template engine how a value is inserted as markup (#202)",
+            "commit": "88e04b0",
+            "hash": "88e04b0b0f92212ae8ad16d0b99466aeb12cc72c",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "chore",
+            "scope": null,
+            "description": "add knip and remove unused files, exports and dev dependencies (#199)",
+            "commit": "548fbdd",
+            "hash": "548fbdd399b189f6ec436de7dde90c50a43a6c88",
+            "breaking": false,
+            "notes": []
+          }
+        ]
+      }
+    },
+    {
       "version": "0.12.0",
       "date": "2026-12-12",
       "commit": "71364cf",
@@ -15,18 +85,8 @@
             "description": "preview of a stored email in the admin panel (#197)",
             "commit": "2701f4e",
             "hash": "2701f4e713c782ef4aefe1cf88e794fb751a1e1b",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              },
-              {
-                "title": "Claude-Session",
-                "text": "https://claude.ai/code/session_0122PV8TJ7ELGdAX7H2hdrRU"
-              }
-            ]
+            "notes": []
           }
         ],
         "other": [
@@ -36,14 +96,8 @@
             "description": "name the 0.12.0 section in the upgrade guide (#198)",
             "commit": "71364cf",
             "hash": "71364cf87421d2e6169f98fbbb959c2264e069c5",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -51,14 +105,8 @@
             "description": "fix README examples that do not typecheck and unclear references (#196)",
             "commit": "8f628f9",
             "hash": "8f628f98f6cbaf58034c7b21de6afe6f14b5a9ef",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ]
       }
@@ -76,14 +124,8 @@
             "description": "send-time variables that are resolved per send attempt and never stored (#193)",
             "commit": "c446d4b",
             "hash": "c446d4b993f9e6d5e5ee97b5766b6b650cc1fffd",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ],
         "fixes": [
@@ -93,14 +135,8 @@
             "description": "record a failed attempt although a host hook throws on the attempt count (#194)",
             "commit": "2f76f46",
             "hash": "2f76f4655145a962ac2d53e4cb05867da2f4d2ed",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ],
         "other": [
@@ -110,14 +146,8 @@
             "description": "name the 0.11.0 section in UPGRADING (#195)",
             "commit": "b2e3ece",
             "hash": "b2e3ece04cfdd459066eb6a09330b97739f0d1bc",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -125,14 +155,8 @@
             "description": "say when status hooks on the emails collection run twice (#192)",
             "commit": "f9946f3",
             "hash": "f9946f3122aba38c513d5e28a6b05ddd27c11dbc",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -140,14 +164,8 @@
             "description": "add UPGRADING.md with upgrade notes for 0.5.0 to 0.10.1 (#191)",
             "commit": "58e9a83",
             "hash": "58e9a837e8e8b3524e4b0d20e9209b1b305e5af5",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -155,14 +173,8 @@
             "description": "link the docs badge to plugins.xtr.dev (#190)",
             "commit": "91bfb3c",
             "hash": "91bfb3c33b2d02f451ff1877ce0065caaa5f88af",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ]
       }
@@ -180,14 +192,8 @@
             "description": "refuse drafts on the emails collection at startup, with @xtr-dev/payload-tx ^0.2.0 (#185)",
             "commit": "1c72d0f",
             "hash": "1c72d0fc8add72fbf06b0d84671378db3c47b2a2",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ],
         "other": [
@@ -197,14 +203,8 @@
             "description": "name the package author xtr.dev (#189)",
             "commit": "01d1381",
             "hash": "01d1381c8d843e00b0753b2f7cd3f429cc4d19cb",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "chore",
@@ -212,14 +212,8 @@
             "description": "add the MIT LICENSE file, copyright xtr.dev (#188)",
             "commit": "9a5a7d4",
             "hash": "9a5a7d4ad4391c3dbbb5300023c4e3283bc125a1",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -227,14 +221,8 @@
             "description": "title the README \"Payload Mailing\" (#187)",
             "commit": "d3d2a3a",
             "hash": "d3d2a3aca52213428b3a07ce42665ae901230245",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -242,14 +230,8 @@
             "description": "README logo, badges and screenshots (#186)",
             "commit": "03ef5f2",
             "hash": "03ef5f223676143d41e7c48e70792bfb78c1a8e8",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ]
       }
@@ -267,14 +249,8 @@
             "description": "let sendEmail join the caller's transaction with a req option (#181)",
             "commit": "c6ac512",
             "hash": "c6ac5128e44acdbe285c800ef5cf6ec496c7c8ba",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ],
         "fixes": [
@@ -284,7 +260,6 @@
             "description": "never resend a delivered email, run hooks for stuck failures, refuse script link schemes, requeue pending emails without a job (#184)",
             "commit": "0d5455b",
             "hash": "0d5455b5201b61415b2f5cc21713ffb47a855379",
-            "author": "Bas",
             "breaking": false,
             "notes": []
           },
@@ -294,14 +269,8 @@
             "description": "adapter default sender, retryAttempts 0, single-line subjects, slug in collection overrides (#182)",
             "commit": "e65c1fa",
             "hash": "e65c1fae82ff37a8453d1eeb0a8203962ffc118a",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -309,14 +278,8 @@
             "description": "send an email at most once when processing overlaps (#179)",
             "commit": "993acd3",
             "hash": "993acd355caa21b06114bdda85c59adee59766f4",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ],
         "other": [
@@ -326,14 +289,8 @@
             "description": "README third pass from the line-by-line review (#183)",
             "commit": "33b4af0",
             "hash": "33b4af0a6a79c9cad71a74ccd75db9a9182a3a57",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -341,14 +298,8 @@
             "description": "shorten the README and add a production setup (#180)",
             "commit": "fd0e67f",
             "hash": "fd0e67f80e760d789cabfb3398b9cc2df1670d16",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -356,14 +307,8 @@
             "description": "rewrite around a working quick start (#178)",
             "commit": "fd99952",
             "hash": "fd99952053e8897f89e946271eed740c2b28dc40",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "chore",
@@ -371,14 +316,8 @@
             "description": "remove the unused @payloadcms/db-postgres devDependency (#177)",
             "commit": "bd7b37c",
             "hash": "bd7b37cf5f91d81aff6f28c71578365e06739f73",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ]
       }
@@ -396,14 +335,8 @@
             "description": "require liquidjs ^10.30.1 so {% echo %} output is HTML-escaped (#174)",
             "commit": "253f847",
             "hash": "253f8478eb2d0760f494740252019fe0c1875874",
-            "author": "Bas",
             "breaking": true,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -411,14 +344,8 @@
             "description": "stop processAllEmails retrying emails that used up their attempts (#173)",
             "commit": "ff8b0a6",
             "hash": "ff8b0a66853c7cc834073070dcbc7bd60ee806da",
-            "author": "Bas",
             "breaking": true,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -426,14 +353,8 @@
             "description": "throw ImmediateProcessingError when an immediate send is not delivered (#172)",
             "commit": "318618b",
             "hash": "318618bedddc29af2476e4c450c0047d7fa09eb4",
-            "author": "Bas",
             "breaking": true,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ],
         "fixes": [
@@ -443,14 +364,8 @@
             "description": "require liquidjs ^10.30.1 so {% echo %} output is HTML-escaped (#174)",
             "commit": "253f847",
             "hash": "253f8478eb2d0760f494740252019fe0c1875874",
-            "author": "Bas",
             "breaking": true,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -458,14 +373,8 @@
             "description": "stop processAllEmails retrying emails that used up their attempts (#173)",
             "commit": "ff8b0a6",
             "hash": "ff8b0a66853c7cc834073070dcbc7bd60ee806da",
-            "author": "Bas",
             "breaking": true,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -473,14 +382,8 @@
             "description": "throw ImmediateProcessingError when an immediate send is not delivered (#172)",
             "commit": "318618b",
             "hash": "318618bedddc29af2476e4c450c0047d7fa09eb4",
-            "author": "Bas",
             "breaking": true,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ],
         "other": [
@@ -490,14 +393,8 @@
             "description": "use the shared v0.x pre-release note (#176)",
             "commit": "d4624a5",
             "hash": "d4624a58816b1706a7fe2e69024ab5b2072cf9bb",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "chore",
@@ -505,14 +402,8 @@
             "description": "make the dev app build and drop the unused mongodb adapter (#175)",
             "commit": "24d6ffc",
             "hash": "24d6ffc4b9331325f161f44a01c64329213691da",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ]
       }
@@ -530,14 +421,8 @@
             "description": "throw ImmediateProcessingError when an email was queued but the inline run failed (#163)",
             "commit": "500169d",
             "hash": "500169d2d0e71c09c00403a5e9f55ac42a194e3f",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ],
         "fixes": [
@@ -547,14 +432,8 @@
             "description": "ignore finished jobs when checking for an email's existing job (#170)",
             "commit": "553bbf1",
             "hash": "553bbf1286fb6c138ad6b8d1af8cc5b0fdee94b4",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -562,14 +441,8 @@
             "description": "release emails left in processing by a crashed send (#169)",
             "commit": "8d5e430",
             "hash": "8d5e430ed618c2d6a4306ab579f4a5689629ec41",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -577,14 +450,8 @@
             "description": "make retryFailedEmails find emails that used up their attempts (#167)",
             "commit": "20bafc5",
             "hash": "20bafc5da7e15d538d0e5445d217614ee6660383",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -592,14 +459,8 @@
             "description": "retry failed sends automatically after retryDelay (#166)",
             "commit": "50306af",
             "hash": "50306af077e7cd9013e2c669c9394c8c4588d5b6",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -607,18 +468,8 @@
             "description": "use the default initOrder in the demo config (#125)",
             "commit": "d4e5312",
             "hash": "d4e5312759104dd1cf08eea947533a17507d979b",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "wobblywalrus42.a33b <wobblywalrus42.a33b@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Sonnet 5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -626,18 +477,8 @@
             "description": "cache the plugin logger per payload instance (#124)",
             "commit": "709adbb",
             "hash": "709adbb9905f23e64da19415ba16f95b829f93c8",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "dizzyotter.ab54 <dizzyotter.ab54@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -645,18 +486,8 @@
             "description": "name Liquid, not Handlebars, in the playground seed and types (#118)",
             "commit": "ef0065e",
             "hash": "ef0065e12def883306f883068016ff397a9bdf60",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "saltygoose.06f0 <saltygoose.06f0@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -664,22 +495,8 @@
             "description": "remove unused react-dom peer (#113)",
             "commit": "039c008",
             "hash": "039c00833cd50902b16543c4f16d4a0c4a3d0658",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "puppis.6283 <puppis.6283@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "puppis.fa30 <puppis.fa30@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "hypergoose.2a1a <hypergoose.2a1a@agents.wandel.local>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -687,22 +504,8 @@
             "description": "render mustache subject and text verbatim (#110)",
             "commit": "9fdc0e6",
             "hash": "9fdc0e642ac6e2ffe48bac603dd5e95e3adeac87",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "venus.6ade <venus.6ade@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Sonnet 5 <noreply@anthropic.com>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "ninjawizard.0ac3 <ninjawizard.0ac3@agents.wandel.local>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -710,14 +513,8 @@
             "description": "accept string recipients in sendEmail's data option (#108)",
             "commit": "256e845",
             "hash": "256e845a34340ca806610a38ba34eb529567cfbc",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "chunkybacon99.8426 <chunkybacon99.8426@agents.wandel.local>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -725,30 +522,8 @@
             "description": "reject a to value that normalizes to no addresses (#106)",
             "commit": "5ae0808",
             "hash": "5ae08088507d16e6086b5d0962f9a56ab14c64af",
-            "author": "XTR Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "bouncyllama.771f <bouncyllama.771f@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Sonnet 5 <noreply@anthropic.com>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "tinypigeon.167e <tinypigeon.167e@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "swiftnoodle.5076 <swiftnoodle.5076@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Bas van den Aakster <bvdaakster@gmail.com>"
-              }
-            ]
+            "notes": []
           }
         ],
         "other": [
@@ -758,14 +533,8 @@
             "description": "remove the unused mongodb-memory-server devDependency (#171)",
             "commit": "157892c",
             "hash": "157892c5dc2c612529d2177f53bc5803716c5cb6",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "chore",
@@ -773,14 +542,8 @@
             "description": "remove the broken dev:memory and dev:start scripts (#168)",
             "commit": "9ef5280",
             "hash": "9ef52803ed17f760cf801aa5603c2a1d24ad8dfe",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -788,14 +551,8 @@
             "description": "audit README and docs for accuracy and brevity (#165)",
             "commit": "264fea7",
             "hash": "264fea7a8ef2369fbf401025daf9929516d8256d",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "deps",
@@ -803,14 +560,8 @@
             "description": "bump dev dependencies to clear security advisories (#164)",
             "commit": "8f81c1b",
             "hash": "8f81c1b33545a1752582afca74b9c3c5c9663034",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -818,18 +569,8 @@
             "description": "cover renderTemplate refusing an unknown slug (#136)",
             "commit": "55f1059",
             "hash": "55f1059a893249641813e8532be7d36d93f49ece",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "mellowllama.ef47 <mellowllama.ef47@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -837,14 +578,8 @@
             "description": "pin defaultFrom resolution at the send boundary (#135)",
             "commit": "55253a9",
             "hash": "55253a9a05716d24836a86c7024a5318f0ad7d6c",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "feralwombat.9f7c <feralwombat.9f7c@agents.wandel.local>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -852,14 +587,8 @@
             "description": "cover the processor guards and dispatch order (#162)",
             "commit": "5724383",
             "hash": "57243833b94451cb298b18235fe08f871c5e051a",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "ci",
@@ -867,18 +596,8 @@
             "description": "add a typecheck script and run it in CI (#129)",
             "commit": "a309a97",
             "hash": "a309a97376859e7ee99f495d1443da08726d2620",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "error418.7356 <error418.7356@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Sonnet 5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -886,14 +605,8 @@
             "description": "add a playwright config that scopes test:e2e to the e2e spec (#128)",
             "commit": "ea19022",
             "hash": "ea1902239a64e563d5987da1f6473cc7b9cf7b0d",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "thuban.0eb8 <thuban.0eb8@agents.wandel.local>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -901,18 +614,8 @@
             "description": "document the initOrder and richTextEditor options (#127)",
             "commit": "5591f53",
             "hash": "5591f539c223b5e601f43a64f08bb02a26049ec4",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "sirius.3f44 <sirius.3f44@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "build",
@@ -920,18 +623,8 @@
             "description": "stop install from adopting an ancestor's workspace (#126)",
             "commit": "c0ec5bd",
             "hash": "c0ec5bd34ddce783029190c0865b0f1a708a74f8",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "hyperllama393.f634 <hyperllama393.f634@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Sonnet 5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -939,14 +632,8 @@
             "description": "pin the adminPreview:false field and endpoint asymmetry (#123)",
             "commit": "cb0c572",
             "hash": "cb0c5722ad6e3815c89615cfc35e429a6595a736",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "sleepyfalcon404.8bca <sleepyfalcon404.8bca@agents.wandel.local>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -954,14 +641,8 @@
             "description": "cover host collections that collide with plugin slugs (#122)",
             "commit": "5bfcecd",
             "hash": "5bfcecde34381918d4de04e12443491b806651fd",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "alcor.ce43 <alcor.ce43@agents.wandel.local>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -969,18 +650,8 @@
             "description": "cover onInit ordering for initOrder before and after (#121)",
             "commit": "8db64e3",
             "hash": "8db64e3a3787a0ea6301c3e9ec087bd5563040ce",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "pyxis.601e <pyxis.601e@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Sonnet 5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -988,14 +659,8 @@
             "description": "cover custom template slugs on the email relationship (#120)",
             "commit": "68bf070",
             "hash": "68bf0705e69ae6db96b9a766fb41618953741c10",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "deimos.0077 <deimos.0077@agents.wandel.local>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -1003,14 +668,8 @@
             "description": "pin default export aliases to their named references (#119)",
             "commit": "51b54bd",
             "hash": "51b54bde490d8e2c517154d38a53d6169e62824c",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "saltyllama404.f39d <saltyllama404.f39d@agents.wandel.local>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -1018,14 +677,8 @@
             "description": "name the real template engines in DEVELOPMENT.md (#117)",
             "commit": "bf1128b",
             "hash": "bf1128b1a0adb9b1e7223c535c4021c09f7e9dfe",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "mellownoodle.af1d <mellownoodle.af1d@agents.wandel.local>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -1033,26 +686,8 @@
             "description": "cover sendEmail's create contract and recipient input types (#116)",
             "commit": "0a378a9",
             "hash": "0a378a9f87a43be27b445fcb7b5dc9d9342afc6c",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "draco.f98a <draco.f98a@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "proteus.07c1 <proteus.07c1@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "gacrux.1fb9 <gacrux.1fb9@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -1060,22 +695,8 @@
             "description": "cover sendEmail's immediate processing path (#115)",
             "commit": "0c6be65",
             "hash": "0c6be656f033104989531c820c79af6f72af5185",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "aldebar.f1d6 <aldebar.f1d6@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "orion.32f5 <orion.32f5@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -1083,18 +704,8 @@
             "description": "cover display-name header-injection guards (#114)",
             "commit": "cd8a428",
             "hash": "cd8a4280e8067c87ee714a174f7c02e3ee512234",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "algol.815e <algol.815e@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Sonnet 5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -1102,22 +713,8 @@
             "description": "cover address parsing and header-injection guards (#111)",
             "commit": "4ff527f",
             "hash": "4ff527fb22e9722e8e57572e9cb8347617266deb",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "arcturus.3ff8 <arcturus.3ff8@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "crustynugget.d34b <crustynugget.d34b@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -1125,22 +722,8 @@
             "description": "cover parseAndValidateEmails normalization and validation (#109)",
             "commit": "1eef0e7",
             "hash": "1eef0e79b0601452e84149f576f5ef0e2430cf35",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "pollux.2498 <pollux.2498@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Sonnet 5 <noreply@anthropic.com>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "mercury.03b1 <mercury.03b1@agents.wandel.local>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -1148,22 +731,8 @@
             "description": "cover processEmailItem's claim, retry and send contract (#107)",
             "commit": "7f78c43",
             "hash": "7f78c43c94b1ec05e4aadb98c3369bf2e0997c63",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "volans.9c66 <volans.9c66@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "mimas.f2f8 <mimas.f2f8@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "snazzygoose7.d120 <snazzygoose7.d120@agents.wandel.local>"
-              }
-            ]
+            "notes": []
           }
         ]
       }
@@ -1181,14 +750,8 @@
             "description": "fill templateSlug for numeric template IDs (#159)",
             "commit": "da06ab0",
             "hash": "da06ab0904f05c801042f11d798237684cd2b557",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -1196,14 +759,8 @@
             "description": "resolve dotted names in required template variables (#161)",
             "commit": "cb45d65",
             "hash": "cb45d65f0dc9ca81a947968535af018d18204db1",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -1211,14 +768,8 @@
             "description": "render template variables in rich-text link URLs (#160)",
             "commit": "9e0cbbd",
             "hash": "9e0cbbd210fb33b5270f5e8be3f35253b9fbedc4",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -1226,14 +777,8 @@
             "description": "run processImmediately jobs on non-default queues (#158)",
             "commit": "eae040b",
             "hash": "eae040bb43ed152daaf0667ff0edebbcb0e77a47",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ]
       }
@@ -1251,7 +796,6 @@
             "description": "perPart() gives a variable separate HTML and text values (#149)",
             "commit": "75bf293",
             "hash": "75bf293eb95c33eea312d535ce1284e6d48da5d1",
-            "author": "Bas",
             "breaking": false,
             "notes": []
           },
@@ -1261,7 +805,6 @@
             "description": "locale, currency and timeZone options for formatDate/formatCurrency (#150)",
             "commit": "5e7aab0",
             "hash": "5e7aab005024e3b4e2135ee06772510d197a431c",
-            "author": "Bas",
             "breaking": false,
             "notes": []
           },
@@ -1271,7 +814,6 @@
             "description": "add strictTemplates to fail on template errors instead of falling back (#148)",
             "commit": "8572e85",
             "hash": "8572e858efbe5a2c18a79d43eea52e74e7347931",
-            "author": "Bas",
             "breaking": false,
             "notes": []
           },
@@ -1281,14 +823,8 @@
             "description": "locale, currency and timeZone options for formatDate/formatCurrency",
             "commit": "43d6dc5",
             "hash": "43d6dc506d2427a85b386651e0c8bfd96f62a658",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "feat",
@@ -1296,14 +832,8 @@
             "description": "perPart() gives a variable separate HTML and text values",
             "commit": "a4ae44c",
             "hash": "a4ae44c733df91e27df8c2bf90b7b2577b541fde",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "feat",
@@ -1311,14 +841,8 @@
             "description": "add strictTemplates to fail on template errors instead of falling back",
             "commit": "1215c00",
             "hash": "1215c00e1b5d21ab9eb0f2fea95b8512c537659b",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ],
         "fixes": [
@@ -1328,7 +852,6 @@
             "description": "read Payload 3 link fields, render autolinks, resolve internal links (#147)",
             "commit": "5b71a2d",
             "hash": "5b71a2d139fea87a7cc2f8a010f7ad8e9c5bf6ac",
-            "author": "Bas",
             "breaking": false,
             "notes": []
           },
@@ -1338,7 +861,6 @@
             "description": "keep Liquid tags verbatim when escaping text nodes (#155)",
             "commit": "4b7fac7",
             "hash": "4b7fac79d662a3b7dfa6db06f10da5ebc0fcab7d",
-            "author": "Bas",
             "breaking": false,
             "notes": []
           },
@@ -1348,7 +870,6 @@
             "description": "check template access in the preview endpoint; export escapeHtml (#153)",
             "commit": "5210651",
             "hash": "5210651fa38e8496b0a4745574a3d1ada1340305",
-            "author": "Bas",
             "breaking": false,
             "notes": []
           },
@@ -1358,14 +879,8 @@
             "description": "engine-aware tag passthrough, escaped fallback on parse errors",
             "commit": "2beca2f",
             "hash": "2beca2ffe8411a96487f6b45ed487352b5182304",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -1373,14 +888,8 @@
             "description": "keep Liquid tags verbatim when escaping text nodes",
             "commit": "3a53bd8",
             "hash": "3a53bd8e32942a39d5482b9456e1e4efeb7ccc54",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -1388,14 +897,8 @@
             "description": "don't escape quotes in text nodes so quoted Liquid args parse",
             "commit": "df1cb3a",
             "hash": "df1cb3a1173c442347d200af49a5723073c6aa7c",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -1403,14 +906,8 @@
             "description": "static export test, escape single quotes, handle throwing access",
             "commit": "c2dfc7b",
             "hash": "c2dfc7bf9736b2fc3ab93e067542936252f36ccb",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -1418,14 +915,8 @@
             "description": "guard perPart resolution against cyclic variables",
             "commit": "6ec71a0",
             "hash": "6ec71a04aca02835aa2f28b23e8dc06e3edcc101",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -1433,14 +924,8 @@
             "description": "strict mode also rejects unknown filters and missing engines",
             "commit": "c1d8588",
             "hash": "c1d858805186f9f216a52cf0b0cfaa1023dbc9b4",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -1448,14 +933,8 @@
             "description": "validate locale/currency/timeZone at init, fall back on bad filter args",
             "commit": "415b7f5",
             "hash": "415b7f571df4d1f896480679a319e2588e8db221",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -1463,14 +942,8 @@
             "description": "check template access in the preview endpoint; export escapeHtml",
             "commit": "2662cce",
             "hash": "2662cce7bf1ca20c554ea7693a83404c6ef04faa",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -1478,14 +951,8 @@
             "description": "read Payload 3 link fields, render autolinks, resolve internal links",
             "commit": "3923be9",
             "hash": "3923be9a92f8f669f91b1c3424ebe10f6aedbcda",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -1493,7 +960,6 @@
             "description": "sort equal-priority emails oldest-first via Local API array",
             "commit": "b1f14e1",
             "hash": "b1f14e10e6b98c19eafb4bce413c0d8612996544",
-            "author": "zestysloth.96b0",
             "breaking": false,
             "notes": []
           },
@@ -1503,7 +969,6 @@
             "description": "resolve package.json path instead of assuming it's relative",
             "commit": "13bccf0",
             "hash": "13bccf09348e41ef2191283063c61a5b0cbb0573",
-            "author": "fluffymango.0780",
             "breaking": false,
             "notes": []
           },
@@ -1513,14 +978,8 @@
             "description": "tie README's PayloadCMS floor to package.json's peerDependency",
             "commit": "1b28a37",
             "hash": "1b28a3750acd90658ce79858d4cd1960bdb5cce9",
-            "author": "shinytomato278.5070",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Sonnet 5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "fix",
@@ -1528,7 +987,6 @@
             "description": "call seedUser in onInit so a dev user actually exists",
             "commit": "f9b3f4d",
             "hash": "f9b3f4d032882f3b4934da14f7e2b7cda3d43f41",
-            "author": "zestydonut.8c51",
             "breaking": false,
             "notes": []
           },
@@ -1538,7 +996,6 @@
             "description": "honor per-send queue override",
             "commit": "e119bf0",
             "hash": "e119bf0949114a6bdab9482efc8c1210aad7ced9",
-            "author": "alcor.7572",
             "breaking": false,
             "notes": []
           },
@@ -1548,7 +1005,6 @@
             "description": "remove unused payload-automation peer",
             "commit": "162415a",
             "hash": "162415ad7de9545544ef222b6eced1912b4fb9c0",
-            "author": "lupus.623a",
             "breaking": false,
             "notes": []
           },
@@ -1558,7 +1014,6 @@
             "description": "process equal-priority emails FIFO",
             "commit": "b068358",
             "hash": "b068358c4584f73f3653cb79ad45894c975fa2de",
-            "author": "alcor.3ab0",
             "breaking": false,
             "notes": []
           },
@@ -1568,14 +1023,8 @@
             "description": "declare @payloadcms/richtext-lexical as a required peer dependency",
             "commit": "8150076",
             "hash": "8150076d250953e6f17d8d32adb81c8d694502ef",
-            "author": "larissa.906b",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Fable 5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ],
         "other": [
@@ -1585,14 +1034,8 @@
             "description": "release through the shared workflow with xtr-dev/changelog (#157)",
             "commit": "02efbc8",
             "hash": "02efbc825235110a8529dd8bd39cb0f2df9a6b42",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -1600,30 +1043,8 @@
             "description": "document the per-send queue option (#112)",
             "commit": "2ee4506",
             "hash": "2ee4506f2080cd220fb33b668deda79ca2e4a864",
-            "author": "Bas",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-authored-by",
-                "text": "nunki.6e64 <nunki.6e64@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "rhea.4d60 <rhea.4d60@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "Claude Sonnet 5 <noreply@anthropic.com>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "phobos.38d9 <phobos.38d9@agents.wandel.local>"
-              },
-              {
-                "title": "Co-authored-by",
-                "text": "mellowpickle.801f <mellowpickle.801f@agents.wandel.local>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -1631,7 +1052,6 @@
             "description": "staff-only access in the README examples (#156)",
             "commit": "93e2c9e",
             "hash": "93e2c9e628dd4262e7a675c3633da8758c1f17a2",
-            "author": "Bas",
             "breaking": false,
             "notes": []
           },
@@ -1641,14 +1061,8 @@
             "description": "staff-only access in the README examples",
             "commit": "98f2102",
             "hash": "98f21028c76d6ac17884deb8abb94b01e9a17980",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -1656,14 +1070,8 @@
             "description": "an internal-link resolver returning javascript: still yields href=\"#\"",
             "commit": "a34d6f7",
             "hash": "a34d6f7b719b11c3b6ee6ed423a250037c879082",
-            "author": "Bas van den Aakster",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Opus 5.5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "ci",
@@ -1671,14 +1079,8 @@
             "description": "gate CI and publish on test:int now that it actually runs",
             "commit": "79de840",
             "hash": "79de840ff4edf0c3d0d176ecd13caa286526a77e",
-            "author": "callisto.d489",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Sonnet 5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "docs",
@@ -1686,14 +1088,8 @@
             "description": "note new richtext-lexical peerDependency under Unreleased",
             "commit": "0dafda5",
             "hash": "0dafda57223a91647292312a61d2ec436e17daf3",
-            "author": "kaus.bd6c",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Sonnet 5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           },
           {
             "type": "test",
@@ -1701,14 +1097,8 @@
             "description": "give test:int its own vitest config so dev/int.spec.ts actually runs",
             "commit": "9288440",
             "hash": "9288440dcae9823413180be2dba1b032c4861196",
-            "author": "deneb.5ade",
             "breaking": false,
-            "notes": [
-              {
-                "title": "Co-Authored-By",
-                "text": "Claude Fable 5 <noreply@anthropic.com>"
-              }
-            ]
+            "notes": []
           }
         ]
       }
