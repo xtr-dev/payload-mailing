@@ -3,8 +3,6 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   ensureEmailJob,
   findEmailJobs,
-  findExistingJobs,
-  updateEmailJobRelationship,
 } from './jobScheduler.js'
 
 function createPayload(options?: {
@@ -33,10 +31,10 @@ function createPayload(options?: {
   }
 }
 
-describe('findExistingJobs', () => {
+describe('findEmailJobs', () => {
   test('queries payload-jobs by taskSlug (not the invalid "task" field)', async () => {
     const find = vi.fn().mockResolvedValue({ docs: [] })
-    await findExistingJobs({ find } as never, 1)
+    await findEmailJobs({ find } as never, 1, { includeFinished: false })
 
     const arg = find.mock.calls[0][0]
     expect(arg.collection).toBe('payload-jobs')
@@ -60,7 +58,7 @@ describe('findExistingJobs', () => {
     expect(arg.sort).toBe('-createdAt')
   })
 
-  test('findEmailJobs with includeFinished also returns finished jobs', async () => {
+  test('with includeFinished also returns finished jobs', async () => {
     const find = vi.fn().mockResolvedValue({ docs: [] })
     await findEmailJobs({ find } as never, 1, { includeFinished: true })
 
@@ -76,7 +74,7 @@ describe('findExistingJobs', () => {
       ],
     })
 
-    const result = await findExistingJobs({ find } as never, 5)
+    const result = await findEmailJobs({ find } as never, 5, { includeFinished: false })
 
     expect(result.totalDocs).toBe(2)
     expect(result.docs.map((d) => d.id)).toEqual([1, 3])
@@ -87,9 +85,9 @@ describe('findExistingJobs', () => {
       docs: [{ id: 1, input: { emailId: '42' }, taskSlug: 'process-email' }],
     })
 
-    expect((await findExistingJobs({ find } as never, 42)).totalDocs).toBe(1)
-    expect((await findExistingJobs({ find } as never, '42')).totalDocs).toBe(1)
-    expect((await findExistingJobs({ find } as never, 7)).totalDocs).toBe(0)
+    expect((await findEmailJobs({ find } as never, 42, { includeFinished: false })).totalDocs).toBe(1)
+    expect((await findEmailJobs({ find } as never, '42', { includeFinished: false })).totalDocs).toBe(1)
+    expect((await findEmailJobs({ find } as never, 7, { includeFinished: false })).totalDocs).toBe(0)
   })
 })
 
@@ -229,24 +227,5 @@ describe('ensureEmailJob', () => {
       'PayloadCMS jobs not configured'
     )
     expect(find).not.toHaveBeenCalled()
-  })
-})
-
-describe('updateEmailJobRelationship', () => {
-  test('normalizes populated and scalar job ids while preserving existing jobs', async () => {
-    const findByID = vi.fn().mockResolvedValue({ jobs: [{ id: 1 }, '2'] })
-    const update = vi.fn().mockResolvedValue({})
-
-    await updateEmailJobRelationship(
-      { findByID, update } as never,
-      'email-1',
-      [2, 3]
-    )
-
-    expect(update).toHaveBeenCalledWith({
-      id: 'email-1',
-      collection: 'emails',
-      data: { jobs: ['1', '2', '3'] },
-    })
   })
 })

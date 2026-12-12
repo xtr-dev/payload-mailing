@@ -302,7 +302,7 @@ const Emails: CollectionConfig = {
           // - Creating new job if needed
           // - Returning all job IDs
           //
-          // Note: We don't call updateEmailJobRelationship here because:
+          // Note: the job ids are not written to the email's `jobs` field here because:
           // 1. The jobs field has filterOptions that dynamically queries jobs by emailId
           // 2. Updating the relationship in afterChange causes transaction isolation issues
           //    (the new job isn't committed yet, so the relationship validation fails)

@@ -260,30 +260,6 @@ export interface MailingPluginConfig {
   timeZone?: string
 }
 
-export interface QueuedEmail {
-  attempts: number
-  bcc?: null | string[]
-  cc?: null | string[]
-  createdAt: string
-  error?: null | string
-  from?: null | string
-  fromName?: null | string
-  html: string
-  id: string
-  lastAttemptAt?: Date | null | string
-  priority?: null | number
-  replyTo?: null | string
-  scheduledAt?: Date | null | string
-  sentAt?: Date | null | string
-  status: 'failed' | 'pending' | 'processing' | 'sent'
-  subject: string
-  template?: null | string
-  text?: null | string
-  to: string[]
-  updatedAt: string
-  variables?: JSONValue
-}
-
 // Simple helper type for template variables
 export interface TemplateVariables {
   [key: string]: any

@@ -9,6 +9,47 @@ Postgres and SQLite: run `payload migrate:create`, review the file, then
 `payload migrate`. In development with schema push, Payload applies the change
 on the next start. MongoDB needs nothing.
 
+## Unreleased
+
+No schema change.
+
+### Five leftover exports are removed
+
+The package no longer exports the names below. An import of one of them fails
+to compile, or fails at start-up in JavaScript. If you import none of them,
+there is nothing to do.
+
+| Removed | Use instead |
+| --- | --- |
+| `mailingPluginDefault` | `mailingPlugin`. It was a second name for the same function. |
+| `sendEmailDefault` | `sendEmail`. It was a second name for the same function. |
+| `findExistingJobs(payload, emailId)` | Query the jobs yourself, as shown under this table. To make sure an email has a job, call `ensureEmailJob(payload, emailId)`: it returns the ids of the jobs that can still run and queues one only when there is none. |
+| `updateEmailJobRelationship(payload, emailId, jobIds)` | `payload.update({ collection: 'emails', id: emailId, data: { jobs: jobIds } })`. The plugin never called this function and does not fill the `jobs` field. |
+| `QueuedEmail` (type) | `BaseEmailDocument`, the type `sendEmail` and the hooks use for a stored email, or the `Email` type Payload generates for your app. |
+
+`findExistingJobs` returned the `process-email` jobs of one email that were
+not finished. The email id is inside the job's `input`, which not every
+database can filter on, so filter on the task and compare the id in code:
+
+```ts
+const { docs } = await payload.find({
+  collection: 'payload-jobs',
+  depth: 0,
+  limit: 100,
+  sort: '-createdAt',
+  where: {
+    and: [
+      { taskSlug: { equals: 'process-email' } },
+      { completedAt: { exists: false } },
+      { hasError: { not_equals: true } },
+    ],
+  },
+})
+const jobsOfEmail = docs.filter(
+  (job) => String((job.input as { emailId?: string } | null)?.emailId) === String(emailId),
+)
+```
+
 ## To 0.12.0
 
 No schema change.
