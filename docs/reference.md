@@ -25,7 +25,7 @@ is sent from the email adapter's default sender.
 | `locale` | `string` (BCP 47) | the runtime's locale | Used by `formatDate` and `formatCurrency`. Without it, `formatCurrency` and the `"long"` date format use `en-US`. |
 | `currency` | `string` (ISO 4217) | `'USD'` | Used by `formatCurrency`. |
 | `timeZone` | `string` (IANA) | server time zone | Used by `formatDate`. |
-| `adminPreview` | `boolean` | `true` | Adds the **Sample Variables** field and the live preview to the template form. |
+| `adminPreview` | `boolean \| { templates?: boolean; emails?: boolean }` | `true` | `templates` adds the **Sample Variables** field and the live preview to the template form. `emails` adds the [preview of a stored email](https://github.com/xtr-dev/payload-mailing#preview-of-a-stored-email). `false` removes both. |
 | `beforeSend` | `(options, email, { payload, req }) => options` | none | Change the outgoing message. See below. |
 | `resolveSendTimeVariables` | `({ email, names, payload, req }) => values` | none | Values for variables that are not stored. See below. |
 | `resolveInternalLink` | `(fields) => string \| null \| undefined` | none | URL for a rich-text link to another document. See below. |
@@ -217,6 +217,7 @@ From `@xtr-dev/payload-mailing`:
 | `ImmediateProcessingError` | class | Thrown by `processImmediately` sends. Has `email` and `jobId`. |
 | `TemplateRenderError` | class | Thrown on template errors with `strictTemplates: true`. The engine's error is its `cause`. |
 | `Emails`, `EmailTemplates` | collection configs | The plugin's default collections, for spreading into overrides. |
+| `emailPreviewField(options?)` | `ui` field | The [preview of a stored email](https://github.com/xtr-dev/payload-mailing#preview-of-a-stored-email) for a collection of your own. Options: `htmlField` (default `html`), `textField` (default `text`) and `name` (default `htmlPreview`). |
 
 Which queue function to call is under
 [Which function to call](https://github.com/xtr-dev/payload-mailing#which-function-to-call). The package also exports
@@ -225,6 +226,12 @@ its TypeScript types (`MailingPluginConfig`, `SendEmailOptions`,
 `SendTimeVariablesResolver`) and lower-level helpers such
 as `MailingService` and `processEmailById`. The helpers are undocumented and
 may change in any release.
+
+`@xtr-dev/payload-mailing/client` exports the two admin components,
+`TemplatePreview` and `EmailPreview`. The plugin refers to them by their
+import map paths, `@xtr-dev/payload-mailing/client#TemplatePreview` and
+`@xtr-dev/payload-mailing/client#EmailPreview`, so you do not import them
+yourself.
 
 `@xtr-dev/payload-mailing/tasks` exports `ScheduleEmailTask`, a Payload task
 that calls `sendEmail` from a workflow. See

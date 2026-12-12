@@ -61,7 +61,7 @@ dependency, or that script fails.
 - `src/sendEmail.ts`: the public send API
 - `src/utils/`: rich-text serializer, job scheduler, helpers
 - `src/tasks/`: the optional `schedule-email` task (`/tasks` export)
-- `src/components/`: the admin preview client component (`/client` export)
+- `src/components/`: the admin preview client components (`/client` export)
 
 ## Releasing
 

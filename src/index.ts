@@ -1,3 +1,6 @@
+// A `ui` field with the stored-email preview, for a host's own collection
+export { emailPreviewField, type EmailPreviewFieldOptions } from './collections/emailPreviewField.js'
+
 export { default as Emails } from './collections/Emails.js'
 
 // Collections

@@ -4,6 +4,7 @@ import { warnIfNoTransactions } from '@xtr-dev/payload-tx'
 
 import type { MailingContext, MailingPluginConfig } from './types/index.js'
 
+import { EMAIL_PREVIEW_FIELD_NAME, emailPreviewField } from './collections/emailPreviewField.js'
 import Emails from './collections/Emails.js'
 import { createEmailTemplatesCollection } from './collections/EmailTemplates.js'
 import { previewTemplateHandler } from './endpoints/previewTemplate.js'
@@ -49,6 +50,30 @@ const assertEmailsCollectionHasNoDrafts = (slug: string, versions: unknown): voi
   )
 }
 
+/**
+ * Returns the fields of the emails collection with the stored-email preview
+ * placed right above the `html` field, so the rendered email comes before its
+ * source in the document view.
+ *
+ * The fields can be the host's own (`collections.emails.fields`), so the
+ * preview is only added where it has something to show and cannot clash: the
+ * list must have a top-level field named `html`, of whatever type, and no
+ * field that already uses the preview's name. A host whose HTML body lives
+ * elsewhere adds `emailPreviewField({ htmlField })` itself.
+ */
+const withEmailPreview = (fields: Field[], enabled: boolean): Field[] => {
+  if (!enabled) {
+    return fields
+  }
+  const nameOf = (field: Field): string | undefined =>
+    field && typeof field === 'object' && 'name' in field ? field.name : undefined
+  const htmlIndex = fields.findIndex((field) => nameOf(field) === 'html')
+  if (htmlIndex === -1 || fields.some((field) => nameOf(field) === EMAIL_PREVIEW_FIELD_NAME)) {
+    return fields
+  }
+  return [...fields.slice(0, htmlIndex), emailPreviewField(), ...fields.slice(htmlIndex)]
+}
+
 export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Config): Config => {
   const queueName = pluginConfig.queue || 'default'
 
@@ -65,10 +90,15 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
   // configured layout names drive the template's `layout` select options so
   // editors can only pick layouts that actually exist.
   const layoutNames = Object.keys(pluginConfig.layouts || {})
-  // The in-admin render preview ships a client component that must be present in
-  // the host app's importMap. It is enabled by default but can be turned off
-  // (e.g. for apps that don't regenerate their importMap) via `adminPreview: false`.
-  const enablePreview = pluginConfig.adminPreview !== false
+  // Both previews ship a client component that must be present in the host
+  // app's importMap. They are on by default, and `adminPreview` turns them off
+  // together (`false`, e.g. for apps that don't regenerate their importMap) or
+  // one at a time (`{ templates: false }`, `{ emails: false }`).
+  const adminPreview = pluginConfig.adminPreview
+  const enablePreview =
+    typeof adminPreview === 'object' && adminPreview !== null ? adminPreview.templates !== false : adminPreview !== false
+  const enableEmailPreview =
+    typeof adminPreview === 'object' && adminPreview !== null ? adminPreview.emails !== false : adminPreview !== false
   const baseTemplatesCollection = createEmailTemplatesCollection(
     pluginConfig.richTextEditor,
     layoutNames,
@@ -110,20 +140,23 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
       ...Emails.access,
       ...emailsOverrides.access,
     },
-    // Update relationship fields to point to correct templates collection
-    fields: (emailsOverrides.fields || Emails.fields).map((field: Field) => {
-      if (field &&
-          typeof field === 'object' &&
-          'name' in field &&
-          field.name === 'template' &&
-          field.type === 'relationship') {
-        return {
-          ...field,
-          relationTo: templatesSlug,
-        } as typeof field
-      }
-      return field
-    }),
+    fields: withEmailPreview(
+      // Update relationship fields to point to correct templates collection
+      (emailsOverrides.fields || Emails.fields).map((field: Field) => {
+        if (field &&
+            typeof field === 'object' &&
+            'name' in field &&
+            field.name === 'template' &&
+            field.type === 'relationship') {
+          return {
+            ...field,
+            relationTo: templatesSlug,
+          } as typeof field
+        }
+        return field
+      }),
+      enableEmailPreview,
+    ),
   } satisfies CollectionConfig
 
   // Reported while the config is built, so that every way of starting the app
