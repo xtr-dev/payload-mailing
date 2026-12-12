@@ -181,5 +181,3 @@ export const previewTemplateHandler: PayloadHandler = async (
     )
   }
 }
-
-export default previewTemplateHandler

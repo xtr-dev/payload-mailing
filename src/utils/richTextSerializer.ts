@@ -94,7 +94,7 @@ const ENCODED_TAG_OPENER = /%7B(?:%7B|%25)/i
  * exactly what the editor typed. URLs without an encoded tag opener are
  * returned unchanged, so ordinary percent-encoded URLs keep their encoding.
  */
-export function decodeTemplateTagsInUrl(url: string): string {
+function decodeTemplateTagsInUrl(url: string): string {
   if (!ENCODED_TAG_OPENER.test(url)) {return url}
   try {
     return decodeURIComponent(url)
@@ -206,6 +206,9 @@ const SCRIPT_SCHEMES = new Set(['data', 'javascript', 'vbscript'])
  * regard to case. `\u0001JaVa\tScript:alert(1)` therefore counts as
  * `javascript:`. Every other URL, including relative ones and ones with a
  * scheme such as `https:`, `mailto:` or `tel:`, gives `false`.
+ *
+ * Exported for the unit tests only; the serializer calls it from this file.
+ * @internal
  */
 export function hasScriptScheme(url: string): boolean {
   let start = 0

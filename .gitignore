@@ -9,3 +9,19 @@ dev.db
 tsconfig.tsbuildinfo
 /test-results/
 /playwright-report/
+
+# Local environment files. The dev app runs without one: dev/payload.config.ts
+# has defaults for PAYLOAD_SECRET and DATABASE_URI. The .env.example files show
+# what can be overridden.
+.env
+.env.*
+!.env.example
+
+# Local databases, build caches, packed tarballs, test coverage, logs, OS files
+*.db
+*.sqlite
+*.tsbuildinfo
+*.tgz
+coverage/
+*.log
+.DS_Store

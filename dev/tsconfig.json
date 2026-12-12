@@ -24,9 +24,6 @@
       ],
       "@xtr-dev/payload-mailing/client": [
         "../src/exports/client.ts"
-      ],
-      "@xtr-dev/payload-mailing/rsc": [
-        "../src/exports/rsc.ts"
       ]
     },
     "composite": false,

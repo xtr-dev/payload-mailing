@@ -101,5 +101,3 @@ export const EmailPreview: React.FC<EmailPreviewProps> = ({ htmlField = 'html', 
     </div>
   )
 }
-
-export default EmailPreview

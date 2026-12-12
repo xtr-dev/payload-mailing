@@ -13,7 +13,7 @@ import { fileURLToPath } from 'url'
 
 import { testEmailAdapter } from './helpers/testEmailAdapter.js'
 import { seed, seedUser } from './seed.js'
-import mailingPlugin from "../src/plugin.js"
+import { mailingPlugin } from "../src/plugin.js"
 import {sendEmail} from "@xtr-dev/payload-mailing"
 
 const filename = fileURLToPath(import.meta.url)

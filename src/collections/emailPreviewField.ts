@@ -16,7 +16,7 @@ export const EMAIL_PREVIEW_FIELD_NAME = 'htmlPreview'
  * Import-map path of the preview component. A host that uses the field has
  * this entry in its import map after `payload generate:importmap`.
  */
-export const EMAIL_PREVIEW_COMPONENT = '@xtr-dev/payload-mailing/client#EmailPreview'
+const EMAIL_PREVIEW_COMPONENT = '@xtr-dev/payload-mailing/client#EmailPreview'
 
 /**
  * A `ui` field that shows the rendered HTML body of the open document in a

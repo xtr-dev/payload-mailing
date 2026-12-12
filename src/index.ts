@@ -10,12 +10,18 @@ export { createEmailTemplatesCollection, default as EmailTemplates } from './col
 export { mailingJobs } from './jobs/index.js'
 
 export type { ProcessEmailJobInput } from './jobs/processEmailJob.js'
-// Main plugin export
-export { default as mailingPluginDefault, mailingPlugin } from './plugin.js'
+// Main plugin export. `mailingPluginDefault` is a second name for the same
+// function, kept because hosts may import it.
+export { mailingPlugin, mailingPlugin as mailingPluginDefault } from './plugin.js'
 
-// Main email sending function
-export { ImmediateProcessingError, sendEmail, type SendEmailOptions } from './sendEmail.js'
-export { default as sendEmailDefault } from './sendEmail.js'
+// Main email sending function. `sendEmailDefault` is a second name for the
+// same function, kept because hosts may import it.
+export {
+  ImmediateProcessingError,
+  sendEmail,
+  sendEmail as sendEmailDefault,
+  type SendEmailOptions,
+} from './sendEmail.js'
 
 // Services
 export { MailingService } from './services/MailingService.js'
