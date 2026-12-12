@@ -402,7 +402,7 @@ What happens to a variable's value depends on where it lands:
 
 | Where | What happens |
 | --- | --- |
-| HTML body | HTML-escaped. `{{ value \| raw }}` inserts it as markup, so use that only for values your own code produced. |
+| HTML body | HTML-escaped. To insert a value as markup, write `{{ value \| raw }}` with LiquidJS, the default engine, or `{{{ value }}}` with Mustache. Use that only for values your own code produced. The `'simple'` engine always escapes, and a custom `templateRenderer` gets no escaping from the plugin; see [template engines](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#template-engines). |
 | Plain-text body | Inserted as is. |
 | Subject | Inserted as is. Line breaks become spaces when the email is handed to the adapter, so a value cannot add headers. |
 | Link URL, such as `{{link}}` | HTML-escaped. A value with the scheme `javascript:`, `data:` or `vbscript:` is refused. Other schemes are not checked. |
