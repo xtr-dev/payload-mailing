@@ -1,0 +1,377 @@
+# Upgrading
+
+What to do when moving between versions of `@xtr-dev/payload-mailing`, newest
+first. The [changelog](https://github.com/xtr-dev/payload-mailing/blob/main/CHANGELOG.md)
+lists every change. Until 1.0, a minor version can contain breaking changes.
+
+Only 0.5.0 changed the database schema. A schema change needs a migration on
+Postgres and SQLite: run `payload migrate:create`, review the file, then
+`payload migrate`. In development with schema push, Payload applies the change
+on the next start. MongoDB needs nothing.
+
+## To 0.10.1
+
+No schema change.
+
+### Drafts on the emails collection stop the app
+
+A config that sets `versions.drafts` on the emails collection, through
+`collections.emails` or through another plugin, throws when the app starts:
+
+```text
+@xtr-dev/payload-mailing: the emails collection "emails" has drafts enabled (versions.drafts), which is not supported. ...
+```
+
+The same error stops `payload migrate` and `payload generate:types`. Up to
+0.10.0 such an app started, and an email could be sent by more than one run.
+
+Remove `versions.drafts` from the emails collection. `versions` without drafts
+works.
+
+### `@xtr-dev/payload-tx` 0.2
+
+The plugin depends on `@xtr-dev/payload-tx` `^0.2.0` instead of `^0.1.1`. Your
+package manager installs it. There is nothing else to do.
+
+## To 0.10.0
+
+No schema change. Run `payload generate:types`: the input of the
+`process-email` job has a new optional `attempts` field.
+
+### New dependency, and a warning on a database without transactions
+
+The plugin depends on `@xtr-dev/payload-tx`, which your package manager
+installs with it.
+
+On a database without transactions (SQLite by default, MongoDB without a
+replica set) the plugin logs one warning at startup. Set
+`PAYLOAD_TX_SILENCE_NO_TRANSACTIONS_WARNING=true` if you run that way on
+purpose.
+
+### Hooks on the emails collection
+
+If you added hooks to the emails collection, check what they expect.
+
+- Claiming an email for a send (`pending` to `processing`) is written straight
+  to the database, so no hook runs for it. Up to 0.9.0 your hooks ran for
+  that change.
+- Your hooks run when an email becomes `sent`, goes back to `pending` after a
+  failed attempt, or becomes `failed`. That now includes an email that was
+  stuck in `processing` and is released.
+- After a failed attempt your hooks still run once with `status: 'processing'`,
+  for the update that counts the attempt, before the update that sets
+  `pending` or `failed`.
+- A hook that throws no longer causes a second delivery. Up to 0.9.0, an
+  `afterChange` hook that threw while the email was saved as `sent` put the
+  email back to `pending`, and it was sent again. The plugin now logs the
+  error and writes the status straight to the database. On a database with
+  transactions, whatever your hooks wrote for that change is rolled back.
+
+### `retryAttempts: 0` means no retry
+
+`retryAttempts: 0` was treated as 3. It now behaves like `1`: the first attempt
+is made, and a failed email is `failed` at once. Set `retryAttempts: 3`, or
+remove the option, to keep three attempts.
+
+### Emails without a sender use the adapter's default
+
+An email with no `from`, in a config with no `defaultFrom`, used to fail with
+`Email from field is required`. It is now sent from the `defaultFromAddress`
+of Payload's email adapter, with the plugin's `defaultFromName` or else the
+adapter's. Nothing changes when `defaultFrom` is set.
+
+### Creating an email with a `req`
+
+`sendEmail` takes a new optional `req`. With it the email and its job are
+written in that request's transaction: both are stored when it commits and
+gone when it rolls back. With `processImmediately` and an open transaction,
+`sendEmail` resolves with the `pending` email, the send runs right after the
+commit, and a failed delivery is logged and retried instead of thrown. Calls
+without `req` behave as before. See
+[Sending from a hook](https://github.com/xtr-dev/payload-mailing/blob/main/README.md#sending-from-a-hook).
+
+The same holds for your own `payload.create` on the emails collection with a
+`req`: the job is now queued in the transaction of that request. If the job
+cannot be queued inside a transaction, the create throws. Up to 0.9.0 the
+error was only logged, which is still what happens outside a transaction.
+
+### Link variables with a script scheme are refused
+
+A rich-text link whose URL comes from a template variable, and gets a
+`javascript:`, `data:` or `vbscript:` URL from it, is sent with `href="#"`
+and an error is logged. With `strictTemplates: true` the render fails and
+`sendEmail` throws a `TemplateRenderError`. Pass `http:`, `https:`, `mailto:`
+or relative URLs in such variables.
+
+### Line breaks in a subject become spaces
+
+Line breaks in a subject, from the template or from `beforeSend`, are replaced
+with a space before the adapter gets the message. The stored `subject` is not
+changed.
+
+### `retryFailedEmails` queues missing jobs
+
+`retryFailedEmails`, and `processAllEmails` which calls it, also queues a job
+for up to 50 due `pending` emails that have no job that can still run and were
+last written more than a minute ago. If you kept emails `pending` without a
+job on purpose, they are now sent by your job runner.
+
+### Smaller changes
+
+- An email is sent once when processing overlaps. Overlapping job runs,
+  `processEmails` calls and sweeps could send the same email twice. The claim
+  is one conditional statement on Postgres, SQLite and MongoDB. Other database
+  adapters keep the old guarded update, which narrows the overlap but does not
+  close it.
+- `collections.emails: { slug: 'outbox' }` and the same form for `templates`
+  work. Up to 0.9.0 the collection was registered under that slug while the
+  plugin read and wrote `emails`, so every send threw.
+- A `process-email` job that you queue yourself without `attempts` sends the
+  email whenever it is `pending`, as before.
+
+## To 0.9.0
+
+No schema change.
+
+### `sendEmail` with `processImmediately` throws when the email is not delivered
+
+In 0.8.0 `sendEmail({ processImmediately: true })` resolved when the delivery
+failed, for example with the SMTP server down. It now reads the email back
+after the inline run and throws an `ImmediateProcessingError` unless the
+status is `sent`.
+
+- The email is not lost. It is `pending` with a retry job, or `failed` when
+  that was its last attempt. `error.email` is the document after the attempt
+  and `error.jobId` the job that ran.
+- If "queued" is good enough for the caller, catch the error:
+
+  ```typescript
+  import { ImmediateProcessingError, sendEmail } from '@xtr-dev/payload-mailing'
+
+  try {
+    await sendEmail(payload, { processImmediately: true, /* ... */ })
+  } catch (error) {
+    if (!(error instanceof ImmediateProcessingError)) throw error
+    // error.email.status is 'pending' (will be retried) or 'failed'
+  }
+  ```
+
+- On success `sendEmail` resolves with the email as it is after the send
+  (`status: 'sent'`, `sentAt`). It used to resolve with the `pending` document
+  from before the send.
+- A `processImmediately` send with a `scheduledAt` in the future does not
+  throw. It resolves with the `pending` email.
+- The `schedule-email` task returns `emailId` and `status` next to
+  `errorMessage` when the immediate send fails.
+
+### `processAllEmails` leaves emails that used all their attempts
+
+`processAllEmails` no longer retries an email whose `attempts` reached
+`retryAttempts`. Such an email stays `failed`. In 0.8.0 a scheduled
+`processAllEmails` sent it again once per `retryDelay`, without end.
+
+To try those emails again, call `retryFailedEmails(payload)` by hand.
+`retryFailedEmails` takes a new option `{ onlyWithAttemptsLeft: true }`, which
+is what `processAllEmails` passes.
+
+### `liquidjs` `^10.30.1`
+
+The range of the optional dependency `liquidjs` moves from `^10.27.0` to
+`^10.30.1`. From that version `{% echo x %}` is HTML-escaped in the HTML body,
+like `{{ x }}`. With an older installed version it was inserted as markup.
+Where markup is intended, write `{% echo x | raw %}`, and only for values your
+own code produced.
+
+## To 0.8.0
+
+No schema change. If you call `processAllEmails` on a schedule, go to 0.9.0
+or later instead: in 0.8.0 it resends permanently failed emails without end.
+
+### Failed sends are retried by a job
+
+A send that failed inside a job run used to leave the email `pending` without
+a new job, and only a `processEmails` call of yours sent it again. Now the
+plugin queues a `process-email` job for `retryDelay` later (default 5
+minutes), so a job runner retries without any call from you. `processEmails`
+also waits `retryDelay` after a failed attempt before it sends the email
+again. It used to send it on its next run.
+
+### `retryFailedEmails` retries emails that used all their attempts
+
+`retryFailedEmails` used to select `failed` emails with attempts left. An
+email only becomes `failed` when its attempts are used up, so the call found
+nothing. It now gives up to 20 `failed` emails one more attempt each, once
+`retryDelay` has passed since their last attempt. Call it by hand after you
+fixed the cause. On a schedule it resends a permanently failing email on
+every call.
+
+### Emails stuck in `processing` are released
+
+An email whose process stopped during a send stayed `processing`. Now
+`processEmails` and `retryFailedEmails` release an email that has been
+`processing` for longer than the new `processingTimeout` option (default 15
+minutes). The interrupted send counts as a failed attempt. Keep the option
+well above your slowest send, because a send that runs longer can be sent
+twice. Run one of the two calls on a schedule to get the release; a job
+runner alone does not do it.
+
+### Smaller changes
+
+- A failed inline run of a `processImmediately` send throws the new exported
+  `ImmediateProcessingError` instead of a plain `Error`. The message is the
+  same.
+- `sendEmail` throws `Field "to" is required for sending emails` for a `to`
+  that holds no address, such as `' , '`.
+- With `templateEngine: 'mustache'`, values in the subject and the text body
+  are no longer HTML-escaped. A subject that showed `Tom &amp; Jerry` now
+  shows `Tom & Jerry`. The HTML body is escaped as before.
+- `react-dom` is no longer an optional peer dependency.
+
+## To 0.7.1
+
+No schema change and nothing to do. Fixes only:
+
+- A required template variable with a dotted name, such as `user.name`, is
+  looked up as a path into the variables (`{ user: { name } }`). A send that
+  was refused for that variable now goes through.
+- A `processImmediately` send on a queue other than `default` is run inline.
+- `templateSlug` is filled on Postgres and SQLite, where the template ID is a
+  number.
+
+## To 0.7.0
+
+No schema change.
+
+### Peer dependencies
+
+- `@payloadcms/richtext-lexical` `^3.37.0` is a required peer dependency. The
+  plugin already loaded it at runtime. Install it if your project does not
+  have it.
+- `@xtr-dev/payload-automation` is no longer a peer dependency. Install it
+  yourself if you use the `ScheduleEmailTask` with it.
+
+### The template preview needs template access
+
+`POST /api/mailing/preview-template` used to answer every logged-in user. It
+now answers `403` unless the user passes the `update` or `create` access of
+the templates collection. A user who can edit templates in the admin panel
+keeps the preview.
+
+### The `queue` option of `sendEmail` is used
+
+`sendEmail({ queue: 'x' })` used to queue the job on the plugin's queue. The
+job now goes to queue `x`. Check that a job runner runs every queue you pass,
+or those emails stay `pending`.
+
+### Rich text renders differently
+
+Check your templates in the admin preview after the upgrade.
+
+- Links made in the Payload 3 editor keep their URL. They used to render with
+  `href="#"`.
+- An internal link (a link to a Payload document) renders as plain text
+  unless you set the new `resolveInternalLink` option.
+- Liquid tags typed in the editor are passed to the engine as typed, so
+  `{% if n > 5 %}` and `{{ d | formatDate: "long" }}` work. They used to fail
+  to parse, and the email went out with the raw tags.
+- `processEmails` sends emails of equal priority oldest first.
+
+## To 0.6.0
+
+No schema change.
+
+### The collections deny all access by default
+
+The `emails` and `email-templates` collections used to have Payload's default
+access, which lets every logged-in user read and change them. They now deny
+every operation in the admin panel and over REST and GraphQL, and the
+collections are not shown in the admin panel until you grant access. Sending
+is not affected, because the plugin uses the Local API.
+
+Grant what your app needs. Your `access` is merged over the defaults, so an
+operation you leave out stays denied:
+
+```typescript
+import type { Access } from 'payload'
+
+// Replace this with your own staff check.
+const isStaff: Access = ({ req: { user } }) => Boolean(user)
+
+mailingPlugin({
+  collections: {
+    emails: { access: { read: isStaff } },
+    templates: { access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff } },
+  },
+})
+```
+
+### Dependencies
+
+- `nodemailer` is no longer a dependency of the plugin, which never used it.
+  If your code imports `nodemailer` and relied on the plugin to install it,
+  add it to your own dependencies.
+- The range of the optional dependency `liquidjs` moves from `^10.19.0` to
+  `^10.27.0`.
+
+## To 0.5.0
+
+### Schema change: new fields on the templates collection
+
+| Field | Type | Added when |
+| --- | --- | --- |
+| `variables` | array of `name`, `required`, `description` | Always |
+| `sampleVariables` | JSON | Unless `adminPreview: false` |
+| `layout` | select | Only when the `layouts` option has entries |
+
+On Postgres and SQLite, create and run a migration. Existing templates need no
+change: a template without `variables` accepts every send, and one without
+`layout` uses `defaultLayout`.
+
+The options of `layout` are `default`, `none` and the names in `layouts`. On
+Postgres a select is an enum, so adding, renaming or removing a layout later
+needs a migration too.
+
+### The template preview needs the import map
+
+The templates collection gets a preview field with a client component. Run
+`payload generate:importmap` and restart the app, or set `adminPreview: false`
+to leave the preview out. `@payloadcms/ui` and `react` are optional peer
+dependencies for it.
+
+### Variables are HTML-escaped in the HTML body
+
+With the LiquidJS and simple engines, a variable with markup in its value
+used to be inserted into the HTML body as markup. It is now escaped. Where markup is intended, write
+`{{ value | raw }}` (LiquidJS) or `{{{ value }}}` (Mustache), and only for
+values your own code produced. The subject and the text body are not escaped.
+
+Text typed in the rich-text editor is escaped as well, and a link URL with a
+scheme other than the allowed ones renders as `href="#"`.
+
+### Priorities of the `schedule-email` task
+
+The task's `priority` names map to other numbers. A lower number is sent
+first, so the old mapping sent `low` before `critical`.
+
+| Name | Before | Now |
+| --- | --- | --- |
+| `critical` | 4 | 1 |
+| `high` | 3 | 3 |
+| `normal` (default) | 2 | 5 |
+| `low` | 1 | 7 |
+
+Emails created before the upgrade keep their stored number.
+
+### `jobPolling` is ignored
+
+A `processImmediately` send takes the job ID from the create and no longer
+polls for it. The `jobPolling` option is still accepted and has no effect.
+Remove it.
+
+## Before 0.5.0
+
+0.4.22 is the first version in the
+[changelog history](https://github.com/xtr-dev/payload-mailing/blob/main/changelog/HISTORY.md).
+Earlier versions have no upgrade notes. To upgrade from one of them, compare
+your generated types before and after, and create a migration on Postgres and
+SQLite.

@@ -68,3 +68,8 @@ dependency, or that script fails.
 Pull request titles use conventional-commit form; don't bump the version in a
 PR. Releases run from the manual **Release** workflow, which uses
 xtr-dev/changelog to pick the version and write the changelog.
+
+A change that an upgrading host has to act on or will notice, and every
+collection or field change (with its migration for Postgres and SQLite), gets
+a note in `UPGRADING.md` in the same PR. Unreleased changes go under an
+"Unreleased" heading at the top, which becomes "To x.y.z" at the release.
