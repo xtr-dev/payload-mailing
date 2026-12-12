@@ -2,6 +2,15 @@
 
 Releases up to v0.6.0, and notes written before the switch to generated changelogs, are in [changelog/HISTORY.md](changelog/HISTORY.md).
 
+## [0.12.0](https://github.com/xtr-dev/payload-mailing/compare/v0.11.0...v0.12.0) - 2026-12-12
+
+### Features
+- preview of a stored email in the admin panel ([#197](https://github.com/xtr-dev/payload-mailing/issues/197)) ([2701f4e](https://github.com/xtr-dev/payload-mailing/commit/2701f4e713c782ef4aefe1cf88e794fb751a1e1b))
+
+### Other
+- name the 0.12.0 section in the upgrade guide ([#198](https://github.com/xtr-dev/payload-mailing/issues/198)) ([71364cf](https://github.com/xtr-dev/payload-mailing/commit/71364cf87421d2e6169f98fbbb959c2264e069c5))
+- fix README examples that do not typecheck and unclear references ([#196](https://github.com/xtr-dev/payload-mailing/issues/196)) ([8f628f9](https://github.com/xtr-dev/payload-mailing/commit/8f628f98f6cbaf58034c7b21de6afe6f14b5a9ef))
+
 ## [0.11.0](https://github.com/xtr-dev/payload-mailing/compare/v0.10.1...v0.11.0) - 2026-12-12
 
 ### Features

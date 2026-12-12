@@ -3,6 +3,67 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.12.0",
+      "date": "2026-12-12",
+      "commit": "71364cf",
+      "breaking": false,
+      "groups": {
+        "features": [
+          {
+            "type": "feat",
+            "scope": null,
+            "description": "preview of a stored email in the admin panel (#197)",
+            "commit": "2701f4e",
+            "hash": "2701f4e713c782ef4aefe1cf88e794fb751a1e1b",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-Authored-By",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              },
+              {
+                "title": "Claude-Session",
+                "text": "https://claude.ai/code/session_0122PV8TJ7ELGdAX7H2hdrRU"
+              }
+            ]
+          }
+        ],
+        "other": [
+          {
+            "type": "docs",
+            "scope": null,
+            "description": "name the 0.12.0 section in the upgrade guide (#198)",
+            "commit": "71364cf",
+            "hash": "71364cf87421d2e6169f98fbbb959c2264e069c5",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-authored-by",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          },
+          {
+            "type": "docs",
+            "scope": null,
+            "description": "fix README examples that do not typecheck and unclear references (#196)",
+            "commit": "8f628f9",
+            "hash": "8f628f98f6cbaf58034c7b21de6afe6f14b5a9ef",
+            "author": "Bas",
+            "breaking": false,
+            "notes": [
+              {
+                "title": "Co-authored-by",
+                "text": "Claude Fable 5.2 <noreply@anthropic.com>"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "version": "0.11.0",
       "date": "2026-12-12",
       "commit": "b2e3ece",
