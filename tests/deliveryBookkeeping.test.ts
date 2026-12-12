@@ -1,4 +1,4 @@
-import type { CollectionAfterChangeHook, Payload } from 'payload'
+import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, Payload } from 'payload'
 
 import { claimUpdate } from '@xtr-dev/payload-tx'
 import { expectTransactions } from '@xtr-dev/payload-tx/testing'
@@ -17,25 +17,53 @@ interface SeenChange {
 }
 
 /**
- * A host `afterChange` hook on the emails collection that records every status
- * it is shown and throws for the statuses in `throwOn`, the way a host hook
- * with a bug (or one that calls a service that is down) does.
+ * Host hooks on the emails collection that fail the way a hook with a bug (or
+ * one that calls a service that is down) does. The `afterChange` hook records
+ * every status it is shown and throws for the statuses in `throwOn`. The
+ * switches in `faults` make a hook throw on updates only, so that creating an
+ * email keeps working:
+ *
+ * - `attemptCountAfter`: `afterChange` throws when the update changed `attempts`.
+ * - `attemptCountBefore`: `beforeChange` throws when the update changes `attempts`.
+ * - `everyUpdate`: `afterChange` throws on every update.
  */
 const hostHook = () => {
   const seen: SeenChange[] = []
   const throwOn = new Set<string>()
-  const hook: CollectionAfterChangeHook = ({ doc, previousDoc }) => {
+  const faults = { attemptCountAfter: false, attemptCountBefore: false, everyUpdate: false }
+  const hook: CollectionAfterChangeHook = ({ doc, operation, previousDoc }) => {
     seen.push({ from: previousDoc?.status, subject: doc.subject, to: doc.status })
     if (throwOn.has(doc.status)) {
       throw new Error(`host hook failed on ${doc.status}`)
     }
+    if (operation === 'update' && faults.everyUpdate) {
+      throw new Error('host hook failed on an update')
+    }
+    if (operation === 'update' && faults.attemptCountAfter && doc.attempts !== previousDoc?.attempts) {
+      throw new Error('host afterChange hook failed on the attempt count')
+    }
     return doc
   }
-  return { hook, seen, throwOn }
+  const beforeChange: CollectionBeforeChangeHook = ({ data, operation, originalDoc }) => {
+    if (
+      operation === 'update' &&
+      faults.attemptCountBefore &&
+      data.attempts !== undefined &&
+      data.attempts !== originalDoc?.attempts
+    ) {
+      throw new Error('host beforeChange hook failed on the attempt count')
+    }
+    return data
+  }
+  return { beforeChange, faults, hook, seen, throwOn }
 }
 
-const emailsWithHostHook = (hook: CollectionAfterChangeHook) => ({
-  hooks: { ...Emails.hooks, afterChange: [...(Emails.hooks?.afterChange ?? []), hook] },
+const emailsWithHostHooks = (host: ReturnType<typeof hostHook>) => ({
+  hooks: {
+    ...Emails.hooks,
+    afterChange: [...(Emails.hooks?.afterChange ?? []), host.hook],
+    beforeChange: [...(Emails.hooks?.beforeChange ?? []), host.beforeChange],
+  },
 })
 
 /**
@@ -71,7 +99,7 @@ describe.each([
       name: transactions === false ? 'bookkeeping-no-tx' : 'bookkeeping',
       database: transactions === false ? { transactions: false } : undefined,
       plugin: {
-        collections: { emails: emailsWithHostHook(host.hook) },
+        collections: { emails: emailsWithHostHooks(host) },
         processingTimeout: 60_000,
         retryAttempts: 3,
         retryDelay: 0,
@@ -82,6 +110,7 @@ describe.each([
 
   afterEach(() => {
     host.throwOn.clear()
+    Object.assign(host.faults, { attemptCountAfter: false, attemptCountBefore: false, everyUpdate: false })
     app.setSendError(undefined)
     vi.restoreAllMocks()
   })
@@ -104,23 +133,24 @@ describe.each([
     ])
   })
 
-  test('the host hook runs twice for a failed attempt with attempts left: for the attempt count, then for `pending`', async () => {
+  test('the host hook runs once for a failed attempt with attempts left, and sees the new attempt count with `pending`', async () => {
     const email = await sendEmail(payload, { data: emailData('seen-retry') })
     host.seen.length = 0
     app.setSendError(new Error('smtp down'))
 
     await processEmailById(payload, String(email.id))
 
-    // The first run is the update that counts the attempt. It changes no
-    // status, so a hook that compares `doc.status` with `previousDoc.status`
-    // reacts once per failed attempt.
-    expect(seenOf('seen-retry')).toEqual([
-      { from: 'processing', subject: 'seen-retry', to: 'processing' },
-      { from: 'processing', subject: 'seen-retry', to: 'pending' },
-    ])
+    // The attempt is counted in the write that sets `pending`, so there is no
+    // run in which the status stays `processing`.
+    expect(seenOf('seen-retry')).toEqual([{ from: 'processing', subject: 'seen-retry', to: 'pending' }])
+    expect(await payload.findByID({ id: email.id, collection: 'emails' })).toMatchObject({
+      attempts: 1,
+      error: 'smtp down',
+      status: 'pending',
+    })
   })
 
-  test('the host hook runs twice for a failed last attempt: for the attempt count, then for `failed`', async () => {
+  test('the host hook runs once for a failed last attempt, and sees the new attempt count with `failed`', async () => {
     const email = await sendEmail(payload, { data: emailData('seen-failed') })
     await payload.update({
       id: email.id,
@@ -133,10 +163,113 @@ describe.each([
 
     await processEmailById(payload, String(email.id))
 
-    expect(seenOf('seen-failed')).toEqual([
-      { from: 'processing', subject: 'seen-failed', to: 'processing' },
-      { from: 'processing', subject: 'seen-failed', to: 'failed' },
-    ])
+    expect(seenOf('seen-failed')).toEqual([{ from: 'processing', subject: 'seen-failed', to: 'failed' }])
+    expect(await payload.findByID({ id: email.id, collection: 'emails' })).toMatchObject({
+      attempts: 3,
+      error: 'smtp down',
+      status: 'failed',
+    })
+  })
+
+  describe.each([
+    { name: 'afterChange', fault: 'attemptCountAfter' as const },
+    { name: 'beforeChange', fault: 'attemptCountBefore' as const },
+  ])('a host $name hook that throws in the write that counts a failed attempt', ({ name, fault }) => {
+    test('leaves the email pending with the attempt counted and the send error kept, and the retry sends it', async () => {
+      const subject = `count-throws-${name}`
+      const email = await sendEmail(payload, { data: emailData(subject) })
+      host.faults[fault] = true
+      app.setSendError(new Error('smtp down'))
+
+      await processEmailById(payload, String(email.id))
+
+      expect(await payload.findByID({ id: email.id, collection: 'emails' })).toMatchObject({
+        attempts: 1,
+        error: 'smtp down',
+        status: 'pending',
+      })
+      // The retry job is queued for the counted attempt, and no other job is
+      // left that could run.
+      const liveJobs = (await jobsOfEmail(payload, email.id)).filter((job) => !job.completedAt && !job.hasError)
+      expect(liveJobs.map((job) => (job.input as { attempts?: number }).attempts)).toContain(1)
+
+      // Nothing treats the email as stuck: a sweep neither counts another
+      // attempt nor changes the error.
+      await retryFailedEmails(payload, { onlyWithAttemptsLeft: true })
+      expect(await payload.findByID({ id: email.id, collection: 'emails' })).toMatchObject({
+        attempts: 1,
+        error: 'smtp down',
+        status: 'pending',
+      })
+
+      app.setSendError(undefined)
+      await payload.jobs.run({ limit: 50 })
+
+      expect(deliveriesOf(subject)).toHaveLength(1)
+      expect(await payload.findByID({ id: email.id, collection: 'emails' })).toMatchObject({
+        attempts: 1,
+        status: 'sent',
+      })
+    })
+
+    test('leaves the email failed after its last attempt, with the send error kept', async () => {
+      const email = await sendEmail(payload, { data: emailData(`count-throws-last-${name}`) })
+      await payload.update({
+        id: email.id,
+        collection: 'emails',
+        context: { mailingSkipEmailJob: true },
+        data: { attempts: 2 },
+      })
+      host.faults[fault] = true
+      app.setSendError(new Error('smtp down'))
+
+      await processEmailById(payload, String(email.id))
+
+      expect(await payload.findByID({ id: email.id, collection: 'emails' })).toMatchObject({
+        attempts: 3,
+        error: 'smtp down',
+        status: 'failed',
+      })
+    })
+  })
+
+  test('a host hook that throws on every update still lets a failing email use its attempts and end up failed', async () => {
+    const email = await sendEmail(payload, { data: emailData('every-update-throws') })
+    host.faults.everyUpdate = true
+    app.setSendError(new Error('smtp down'))
+
+    for (const attempts of [1, 2]) {
+      await processEmails(payload)
+      expect(await payload.findByID({ id: email.id, collection: 'emails' })).toMatchObject({
+        attempts,
+        error: 'smtp down',
+        status: 'pending',
+      })
+    }
+    await processEmails(payload)
+    await retryFailedEmails(payload, { onlyWithAttemptsLeft: true })
+
+    const stored = await payload.findByID({ id: email.id, collection: 'emails' })
+    expect(stored).toMatchObject({ attempts: 3, error: 'smtp down', status: 'failed' })
+    expect(stored.to).toEqual(['one@example.com'])
+    expect(deliveriesOf('every-update-throws')).toHaveLength(0)
+  })
+
+  test('a host hook that throws on every update does not keep a failed attempt from being retried and delivered once', async () => {
+    const email = await sendEmail(payload, { data: emailData('every-update-throws-then-sent') })
+    host.faults.everyUpdate = true
+    app.setSendError(new Error('smtp down'))
+    await processEmailById(payload, String(email.id))
+    app.setSendError(undefined)
+
+    await payload.jobs.run({ limit: 50 })
+    await payload.jobs.run({ limit: 50 })
+    await retryFailedEmails(payload, { onlyWithAttemptsLeft: true })
+
+    expect(deliveriesOf('every-update-throws-then-sent')).toHaveLength(1)
+    const stored = await payload.findByID({ id: email.id, collection: 'emails' })
+    expect(stored).toMatchObject({ attempts: 1, status: 'sent' })
+    expect(stored.error ?? null).toBeNull()
   })
 
   test('a host hook that throws on `sent` does not make processEmails() send the email again', async () => {

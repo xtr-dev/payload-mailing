@@ -62,6 +62,8 @@ const OUTCOME_WRITE_RETRY_WAITS_MS = [250, 1000]
 
 /** What a send attempt, or the release of an interrupted one, leaves on the email. */
 interface EmailOutcome {
+  /** The email's count of failed attempts after this one. Left out when the count does not change. */
+  attempts?: number
   error: null | string
   lastAttemptAt?: Date
   sentAt?: Date
@@ -483,25 +485,6 @@ export class MailingService implements IMailingService {
     }
 
     return docs.length > 0 ? docs[0] as BaseEmailTemplateDocument : null
-  }
-
-  private async incrementAttempts(emailId: string): Promise<number> {
-    const email = await this.payload.findByID({
-      id: emailId,
-      collection: this.emailsCollection,
-    })
-
-    const newAttempts = ((email as any).attempts || 0) + 1
-
-    await this.payload.update({
-      id: emailId,
-      collection: this.emailsCollection,
-      data: {
-        attempts: newAttempts,
-      },
-    })
-
-    return newAttempts
   }
 
   /**
@@ -1111,6 +1094,9 @@ export class MailingService implements IMailingService {
    *
    * The write first goes through the Local API, so the host's hooks on the
    * emails collection run and can react to `sent`, `pending` and `failed`.
+   * A failed attempt is counted in this same write (`outcome.attempts`), so
+   * the hooks run once per attempt and the count cannot be stored without the
+   * status, or the status without the count.
    * Those hooks are host code and can throw, and a database with transactions
    * then rolls the whole write back. The outcome must not depend on that: a
    * delivered email left `processing` would be released and delivered again,
@@ -1135,6 +1121,7 @@ export class MailingService implements IMailingService {
         collection: this.emailsCollection,
         ...(context ? { context } : {}),
         data: {
+          ...(outcome.attempts === undefined ? {} : { attempts: outcome.attempts }),
           error: outcome.error,
           ...(outcome.lastAttemptAt ? { lastAttemptAt: outcome.lastAttemptAt.toISOString() } : {}),
           ...(outcome.sentAt ? { sentAt: outcome.sentAt.toISOString() } : {}),
@@ -1150,6 +1137,7 @@ export class MailingService implements IMailingService {
     }
 
     const set = {
+      ...(outcome.attempts === undefined ? {} : { attempts: outcome.attempts }),
       error: outcome.error,
       ...(outcome.lastAttemptAt ? { lastAttemptAt: outcome.lastAttemptAt } : {}),
       ...(outcome.sentAt ? { sentAt: outcome.sentAt } : {}),
@@ -1225,12 +1213,18 @@ export class MailingService implements IMailingService {
     // text before it is logged or written to the email.
     let sendTimeValues: Record<string, string> = {}
 
+    // The `attempts` count the email holds during this attempt, known once
+    // the email has been read. Nothing else changes it while this run holds
+    // the claim.
+    let attemptsBefore: number | undefined
+
     try {
       const email = await this.payload.findByID({
         id: emailId,
         collection: this.emailsCollection,
         depth: 1,
       }) as BaseEmailDocument
+      attemptsBefore = email.attempts || 0
 
       // Asked again on every attempt, so a retry gets the current values and
       // a process that never saw the original send can still make it.
@@ -1329,7 +1323,21 @@ export class MailingService implements IMailingService {
       // Send email using Payload's email adapter
       await this.payload.email.sendEmail(mailOptions)
     } catch (error) {
-      const attempts = await this.incrementAttempts(emailId)
+      if (attemptsBefore === undefined) {
+        // Reading the email is what failed. The count comes from the database
+        // adapter, which runs no hooks, because a host `afterRead` hook is one
+        // of the things that can have thrown.
+        const row = await this.payload.db.findOne<{ attempts?: null | number; id: number | string }>({
+          collection: this.emailsCollection,
+          where: { id: { equals: emailId } },
+        })
+        if (!row) {
+          // The email was deleted after the claim: there is nothing to record.
+          throw error
+        }
+        attemptsBefore = row.attempts || 0
+      }
+      const attempts = attemptsBefore + 1
       const willRetry = attempts < this.getMaxAttempts()
       // A mail transport or a beforeSend hook can quote the message in its
       // error, so send-time values are taken out before the text is stored.
@@ -1339,6 +1347,7 @@ export class MailingService implements IMailingService {
       await this.writeOutcome(
         emailId,
         {
+          attempts,
           error: errorMessage,
           lastAttemptAt: new Date(),
           status: willRetry ? 'pending' : 'failed',

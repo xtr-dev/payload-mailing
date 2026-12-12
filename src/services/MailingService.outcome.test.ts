@@ -95,19 +95,49 @@ describe('recording `sent` after the adapter accepted the message', () => {
 })
 
 describe('recording a failed attempt', () => {
-  test('a hook that throws on the status write does not lose the outcome', async () => {
+  test('a hook that throws on the write does not lose the outcome or the attempt count', async () => {
     const payload = stubPayload()
     payload.email.sendEmail.mockRejectedValue(new Error('smtp down'))
-    // The claim, then the attempt count, succeed; the status write fails.
-    payload.update.mockReset()
-    payload.update
-      .mockResolvedValueOnce({ docs: [{ id: '1' }] })
-      .mockResolvedValueOnce({ id: '1' })
-      .mockRejectedValue(new Error('host hook failed'))
     const svc = new MailingService(payload, { retryAttempts: 1 } as any)
 
     await svc.processEmailItem('1', 'pending')
 
-    expect(payload.db.updateOne.mock.calls[0][0].data).toMatchObject({ error: 'smtp down', status: 'failed' })
+    // The claim, then one write with hooks that holds the count and the status.
+    expect(payload.update).toHaveBeenCalledTimes(2)
+    expect(payload.update.mock.calls[1][0].data).toMatchObject({ attempts: 1, error: 'smtp down', status: 'failed' })
+    expect(payload.db.updateOne.mock.calls[0][0].data).toMatchObject({
+      attempts: 1,
+      error: 'smtp down',
+      status: 'failed',
+    })
+  })
+
+  test('when the email cannot be read through the Local API, the count comes from the database adapter', async () => {
+    const payload = stubPayload()
+    payload.update.mockReset().mockResolvedValue({ docs: [{ id: '1' }] })
+    payload.findByID.mockRejectedValue(new Error('host afterRead hook failed'))
+    payload.db.findOne.mockResolvedValue({ id: '1', attempts: 1 })
+    const svc = new MailingService(payload, { retryAttempts: 3 } as any)
+
+    await svc.processEmailItem('1', 'pending')
+
+    expect(payload.update.mock.calls[1][0].data).toMatchObject({
+      attempts: 2,
+      error: 'host afterRead hook failed',
+      status: 'pending',
+    })
+  })
+
+  test('an email that was deleted after the claim rejects with the read error and records nothing', async () => {
+    const payload = stubPayload()
+    payload.findByID.mockRejectedValue(new Error('Not Found'))
+    payload.db.findOne.mockResolvedValue(null)
+    const svc = new MailingService(payload, { retryAttempts: 3 } as any)
+
+    await expect(svc.processEmailItem('1', 'pending')).rejects.toThrow('Not Found')
+
+    expect(payload.update).toHaveBeenCalledTimes(1)
+    expect(payload.db.updateOne).not.toHaveBeenCalled()
+    expect(payload.jobs.queue).not.toHaveBeenCalled()
   })
 })
