@@ -2,6 +2,16 @@
 
 Releases up to v0.6.0, and notes written before the switch to generated changelogs, are in [changelog/HISTORY.md](changelog/HISTORY.md).
 
+## [0.14.1](https://github.com/xtr-dev/payload-mailing/compare/v0.14.0...v0.14.1) - 2026-12-13
+
+### Fixes
+- escape backslashes in a sender display name ([#211](https://github.com/xtr-dev/payload-mailing/issues/211)) ([9d75ba4](https://github.com/xtr-dev/payload-mailing/commit/9d75ba43e69520ba61b6f768e70410990e01d1b2))
+
+### Other
+- leave Payload version updates out of Dependabot ([#216](https://github.com/xtr-dev/payload-mailing/issues/216)) ([275f458](https://github.com/xtr-dev/payload-mailing/commit/275f4586ae5d8a6d4f8c6ba46a3910413d904826))
+- **deps:** clear the open Dependabot alerts on development dependencies ([#210](https://github.com/xtr-dev/payload-mailing/issues/210)) ([cd6eccc](https://github.com/xtr-dev/payload-mailing/commit/cd6ecccd301da609de8e70b1feb069fb1d1435f5))
+- limit the PR workflow's token permissions and add a Dependabot configuration ([#209](https://github.com/xtr-dev/payload-mailing/issues/209)) ([22d6e76](https://github.com/xtr-dev/payload-mailing/commit/22d6e76bb18f8a0ade18261c56bdd98c7103fdc1))
+
 ## [0.14.0](https://github.com/xtr-dev/payload-mailing/compare/v0.13.0...v0.14.0) - 2026-12-13
 
 ### Breaking
