@@ -78,6 +78,18 @@ describe('sanitizeDisplayName', () => {
     expect(sanitizeDisplayName(displayName, true)).toBe('Ada \\"The\\" Lovelace')
   })
 
+  test('escapes backslashes together with quotes, so a name cannot end the quoted string', () => {
+    // Unescaped, the backslash before the quote would escape the escaping backslash and
+    // leave the quote bare: `"Ada\\" <evil@example.com>, "` would close the display name
+    // after `Ada\` and add an address of the name's own choosing.
+    expect(sanitizeDisplayName('Ada\\" <evil@example.com>, "', true)).toBe(
+      'Ada\\\\\\" <evil@example.com>, \\"',
+    )
+    // A trailing backslash would otherwise escape the closing quote of the header value.
+    expect(sanitizeDisplayName('Ada\\', true)).toBe('Ada\\\\')
+    expect(sanitizeDisplayName('Ada\\', false)).toBe('Ada\\')
+  })
+
   test('replaces CR/LF with a space to prevent header injection', () => {
     expect(sanitizeDisplayName('Evil\r\nBcc: evil@evil.com')).toBe('Evil  Bcc: evil@evil.com')
   })

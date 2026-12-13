@@ -57,7 +57,8 @@ export const parseAndValidateEmails = (emails: null | string | string[] | undefi
  * Sanitize display names to prevent email header injection
  * Removes newlines, carriage returns, and control characters
  * @param displayName - The display name to sanitize
- * @param escapeQuotes - Whether to escape quotes (for email headers)
+ * @param escapeQuotes - Whether to escape quotes and backslashes, for a name that is put
+ *   between double quotes in an email header
  * @returns Sanitized display name
  */
 export const sanitizeDisplayName = (displayName: string, escapeQuotes = false): string => {
@@ -72,9 +73,13 @@ export const sanitizeDisplayName = (displayName: string, escapeQuotes = false): 
     // eslint-disable-next-line no-control-regex
     .replace(/[\x00-\x1F\x7F-\x9F]/g, '')
 
-  // Escape quotes if needed (for email headers)
+  // Inside a quoted string in an email header (RFC 5322 `quoted-string`) a backslash
+  // escapes the character after it. So the backslash itself has to be escaped along with
+  // the quote: otherwise a name that already holds `\"` would come out as `\\"`, an
+  // escaped backslash followed by a bare quote that ends the quoted string early, and the
+  // rest of the name would be read as part of the address list.
   if (escapeQuotes) {
-    sanitized = sanitized.replace(/"/g, '\\"')
+    sanitized = sanitized.replace(/[\\"]/g, '\\$&')
   }
 
   return sanitized
