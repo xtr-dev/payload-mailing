@@ -17,8 +17,19 @@ The two collections that `@xtr-dev/payload-mailing` adds, in the admin group
 | `attempts`, `lastAttemptAt`, `error` | Failed attempts so far, time of the last attempt, and the last error message. |
 | `scheduledAt`, `sentAt` | Earliest send time and actual send time. |
 | `priority` | `1` is the highest, default `5`. |
-| `jobs` | Read-only list of the `process-email` jobs for this email. |
+| `jobs` | Read-only list of the `process-email` jobs of this email, newest first. Nothing is stored: the jobs are looked up in `payload-jobs` when the email is read. See the notes under this table. |
 | `htmlPreview` | Only with `adminPreview`. A `ui` field that shows the stored `html` in the admin panel. It stores nothing. |
+
+`jobs` lists the job of an email that waits for its `scheduledAt` or for a
+retry. Payload deletes a job when it has finished, so a sent email lists none
+unless your config sets `deleteJobOnComplete: false`. The lookup is one query
+on `payload-jobs` for each `find` or `findByID` of emails, and none when
+`select` leaves the field out. The ids are visible to everyone who can read
+the email. More than the id, in the admin panel or with `depth`, needs read
+access to `payload-jobs`. A `where` on the field fails with a `QueryError`
+and a `sort` on it is ignored. A value written to it is ignored too, and a
+job queued inside a database transaction is listed once the transaction has
+committed.
 
 ## `email-templates`
 

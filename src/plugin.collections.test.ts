@@ -125,3 +125,24 @@ describe('drafts on the emails collection', () => {
     expect(payload.mailing).toBeUndefined()
   })
 })
+
+describe('fields of the default emails collection', () => {
+  const emailFields = () => buildPlugin({}).collections?.find(({ slug }) => slug === 'emails')?.fields || []
+
+  it('stores nothing for jobs: the field is virtual and filled when an email is read', () => {
+    const jobs = findField(emailFields(), 'jobs') as { hooks?: { afterRead?: unknown[] } } & Field
+    expect(jobs).toMatchObject({
+      type: 'relationship',
+      admin: { readOnly: true },
+      hasMany: true,
+      relationTo: 'payload-jobs',
+      virtual: true,
+    })
+    expect(jobs.hooks?.afterRead).toHaveLength(1)
+  })
+
+  it('does not look the jobs up for an email that another document refers to', () => {
+    const emails = buildPlugin({}).collections?.find(({ slug }) => slug === 'emails')
+    expect(emails?.defaultPopulate).not.toHaveProperty('jobs')
+  })
+})
