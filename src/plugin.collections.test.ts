@@ -145,4 +145,8 @@ describe('fields of the default emails collection', () => {
     const emails = buildPlugin({}).collections?.find(({ slug }) => slug === 'emails')
     expect(emails?.defaultPopulate).not.toHaveProperty('jobs')
   })
+
+  it.each(['to', 'cc', 'bcc', 'from', 'replyTo'])('validates %s', (name) => {
+    expect(findField(emailFields(), name)).toHaveProperty('validate', expect.any(Function))
+  })
 })

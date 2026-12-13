@@ -8,8 +8,8 @@ The two collections that `@xtr-dev/payload-mailing` adds, in the admin group
 
 | Field | Description |
 | --- | --- |
-| `to`, `cc`, `bcc` | Recipient addresses, stored as arrays. |
-| `from`, `fromName`, `replyTo` | Sender and reply-to. |
+| `to`, `cc`, `bcc` | Recipient addresses, stored as arrays. Each one is a plain address such as `ada@example.com`. A comma-separated string is split into an array. |
+| `from`, `fromName`, `replyTo` | Sender and reply-to. `from` and `replyTo` hold one plain address each. |
 | `subject`, `html`, `text` | The rendered message. A [send-time variable](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#send-time-variables) is stored as its placeholder. |
 | `template`, `templateSlug` | The template the email was rendered from, if any. |
 | `variables` | The variables passed to the template. A send-time variable has its placeholder as value. |
@@ -19,6 +19,11 @@ The two collections that `@xtr-dev/payload-mailing` adds, in the admin group
 | `priority` | `1` is the highest, default `5`. |
 | `jobs` | Read-only list of the `process-email` jobs of this email, newest first. Nothing is stored: the jobs are looked up in `payload-jobs` when the email is read. See the notes under this table. |
 | `htmlPreview` | Only with `adminPreview`. A `ui` field that shows the stored `html` in the admin panel. It stores nothing. |
+
+The address fields are validated when a document is created, and on an
+update when their value changes. The rule is the one `sendEmail` applies:
+the `Name <address>` form and a domain without a dot, such as
+`ada@localhost`, are refused with a `ValidationError`.
 
 `jobs` lists the job of an email that waits for its `scheduledAt` or for a
 retry. Payload deletes a job when it has finished, so a sent email lists none

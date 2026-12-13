@@ -8,6 +8,7 @@ import { SKIP_EMAIL_JOB_CONTEXT_KEY } from '../utils/jobContext.js'
 import { ensureEmailJob } from '../utils/jobScheduler.js'
 import { createContextLogger } from '../utils/logger.js'
 import { denyAllAccess } from './access.js'
+import { splitAddressString, validateAddressList, validateSingleAddress } from './addressFields.js'
 
 const Emails: CollectionConfig = {
   slug: 'emails',
@@ -65,7 +66,9 @@ const Emails: CollectionConfig = {
         description: 'Recipient email addresses',
       },
       hasMany: true,
+      hooks: { beforeValidate: [splitAddressString] },
       required: true,
+      validate: validateAddressList,
     },
     {
       name: 'cc',
@@ -74,6 +77,8 @@ const Emails: CollectionConfig = {
         description: 'CC email addresses',
       },
       hasMany: true,
+      hooks: { beforeValidate: [splitAddressString] },
+      validate: validateAddressList,
     },
     {
       name: 'bcc',
@@ -82,6 +87,8 @@ const Emails: CollectionConfig = {
         description: 'BCC email addresses',
       },
       hasMany: true,
+      hooks: { beforeValidate: [splitAddressString] },
+      validate: validateAddressList,
     },
     {
       name: 'from',
@@ -89,6 +96,7 @@ const Emails: CollectionConfig = {
       admin: {
         description: 'Sender email address (optional, uses default if not provided)',
       },
+      validate: validateSingleAddress,
     },
     {
       name: 'fromName',
@@ -103,6 +111,7 @@ const Emails: CollectionConfig = {
       admin: {
         description: 'Reply-to email address',
       },
+      validate: validateSingleAddress,
     },
     {
       name: 'subject',
