@@ -354,7 +354,7 @@ export interface Email {
    */
   priority?: number | null;
   /**
-   * Processing jobs associated with this email
+   * Queued jobs that send this email. Empty once the email was sent and its job removed
    */
   jobs?: (number | PayloadJob)[] | null;
   updatedAt: string;
@@ -729,6 +729,10 @@ export interface TaskProcessEmail {
      * The ID of the email to process and send
      */
     emailId: string;
+    /**
+     * Send only while the email still has this number of attempts (set by the plugin; leave empty to send whenever the email is pending)
+     */
+    attempts?: number | null;
   };
   output: {
     success?: boolean | null;

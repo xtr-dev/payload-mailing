@@ -4,10 +4,61 @@ What to do when moving between versions of `@xtr-dev/payload-mailing`, newest
 first. The [changelog](https://github.com/xtr-dev/payload-mailing/blob/main/CHANGELOG.md)
 lists every change. Until 1.0, a minor version can contain breaking changes.
 
-Only 0.5.0 changed the database schema. A schema change needs a migration on
-Postgres and SQLite: run `payload migrate:create`, review the file, then
-`payload migrate`. In development with schema push, Payload applies the change
-on the next start. MongoDB needs nothing.
+0.5.0 and the unreleased version change the database schema. A schema change
+needs a migration on Postgres and SQLite: run `payload migrate:create`, review
+the file, then `payload migrate`. In development with schema push, Payload
+applies the change on the next start. MongoDB needs nothing.
+
+## Unreleased
+
+Schema change on Postgres and SQLite: the `emails_rels` table loses its
+`payload_jobs_id` column, or is dropped. The section on the `jobs` field
+says which.
+
+### The `jobs` field of an email is looked up, not stored
+
+`jobs` on the emails collection was a stored relationship to `payload-jobs`
+that the plugin never wrote, so it was empty on every email. It is now a
+virtual field. Each time an email is read, the plugin looks up the
+`process-email` jobs whose `input.emailId` is that email and returns their
+ids, newest first. An email that waits for its `scheduledAt` or for a retry
+lists its job. An email that was sent lists none, because Payload deletes a
+job that has finished, unless your config sets `deleteJobOnComplete: false`.
+
+What happens to your database:
+
+| Database | Change |
+| --- | --- |
+| Postgres, SQLite | `jobs` was the only relationship of the collection stored in the table `emails_rels` (`<slug>_rels` for a renamed collection). If you added no such relationship yourself, the migration drops the table. Otherwise it drops the column `payload_jobs_id` with its index and foreign key. Create and run the migration as described at the top of this page. The plugin never wrote rows there, so data is lost only if your own code wrote `jobs`. |
+| MongoDB | Nothing to run. A `jobs` value that a stored document still holds stays there and is ignored. |
+
+What happens to your code:
+
+- Code that read `email.jobs` keeps working and now gets the jobs. The type
+  is unchanged: ids at `depth: 0`, job documents with `depth`.
+- A value written to `jobs` is ignored, in `payload.create`, `payload.update`
+  and through the API. 0.13.0 named
+  `payload.update({ collection: 'emails', id, data: { jobs } })` as the
+  replacement for `updateEmailJobRelationship`. Remove such calls.
+- A `where` on `jobs` now fails with a `QueryError`, and a `sort` on it is
+  ignored. Query `payload-jobs` on `input.emailId` instead.
+- `jobs` is no longer in the collection's `defaultPopulate`, so an email that
+  is populated into another document comes without it.
+
+What a read costs: one query on `payload-jobs` for each `find`, whatever the
+number of emails on the page, and one for each `findByID`. The document that
+a create or an update returns is read too. A read that leaves the field out
+with `select` runs no query. A lookup reads at most the 500 newest jobs of
+the emails on the page. Until a lookup has found a job since the app started,
+one that finds none runs a second query that reads the 100 newest
+`process-email` jobs, in case the database cannot filter on a job's input.
+
+The ids are visible to everyone who can read the email. A job is populated
+(with `depth`), and shown with more than its id in the admin panel, only for
+a user who has read access to `payload-jobs`.
+
+A job that was queued inside a database transaction appears once the
+transaction has committed.
 
 ## To 0.13.0
 

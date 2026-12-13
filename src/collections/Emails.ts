@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { hasActiveTransaction } from '@xtr-dev/payload-tx'
 
+import { loadEmailJobIds } from '../utils/emailJobsLookup.js'
 import { getMailing, resolveID } from '../utils/helpers.js'
 import { SKIP_EMAIL_JOB_CONTEXT_KEY } from '../utils/jobContext.js'
 import { ensureEmailJob } from '../utils/jobScheduler.js'
@@ -27,7 +28,8 @@ const Emails: CollectionConfig = {
     error: true,
     from: true,
     html: true,
-    jobs: true,
+    // `jobs` is left out: it is looked up in `payload-jobs` on every read, and
+    // a document that only refers to an email should not pay for that.
     lastAttemptAt: true,
     priority: true,
     replyTo: true,
@@ -204,23 +206,43 @@ const Emails: CollectionConfig = {
       defaultValue: 5,
     },
     {
+      // The `process-email` jobs of this email. Nothing is stored for it: a
+      // job names its email in its input, so the jobs are looked up in
+      // `payload-jobs` whenever an email is read, and the list is also right
+      // for a job the plugin queued later (a retry) or one that is gone.
       name: 'jobs',
       type: 'relationship',
       admin: {
         allowCreate: false,
-        description: 'Processing jobs associated with this email',
+        description: 'Queued jobs that send this email. Empty once the email was sent and its job removed',
         readOnly: true,
       },
-      filterOptions: ({ id }) => {
-        const emailId = resolveID(id)
-        return {
-          'input.emailId': {
-            equals: emailId ? String(emailId) : '',
-          },
-        }
-      },
       hasMany: true,
+      hooks: {
+        afterRead: [
+          async ({ originalDoc, req }) => {
+            const emailId = resolveID(originalDoc as { id: number | string } | undefined)
+            if (emailId === undefined) {
+              return []
+            }
+            try {
+              // The request is the batch key: every email of one `find` result
+              // is read with the same request, so they share one lookup.
+              return await loadEmailJobIds(req.payload, req, emailId)
+            } catch (error) {
+              // The email itself was read. An unknown list (the field stays
+              // absent) is better than failing that read, or the write whose
+              // result is being read, over a field that only reports.
+              createContextLogger(req.payload, 'EMAILS_HOOK').warn(
+                `Could not look up the jobs of email ${emailId}: ${error instanceof Error ? error.message : String(error)}`,
+              )
+              return undefined
+            }
+          },
+        ],
+      },
       relationTo: 'payload-jobs',
+      virtual: true,
     },
   ],
   hooks: {
@@ -264,19 +286,20 @@ const Emails: CollectionConfig = {
     // Simple approach: Only use afterChange hook for job management
     // This avoids complex interaction between hooks and ensures document ID is always available
     afterChange: [
-      async ({ doc, operation, previousDoc, req }) => {
+      async ({ doc, req }) => {
         // Skip if:
         // 1. Email is not pending status
         // 2. Jobs are not configured
         // 3. The write asked not to queue a job (a failed send that the send
         //    path is re-queueing itself with the retry delay)
-        // 4. Email already has jobs (unless status just changed to pending)
+        //
+        // An email that already has a job is not skipped here: ensureEmailJob
+        // looks for one and only queues a job when there is none.
 
         const shouldSkip =
           doc.status !== 'pending' ||
           !req.payload.jobs ||
-          (req.context as Record<string, unknown> | undefined)?.[SKIP_EMAIL_JOB_CONTEXT_KEY] === true ||
-          (doc.jobs?.length > 0 && previousDoc?.status === 'pending')
+          (req.context as Record<string, unknown> | undefined)?.[SKIP_EMAIL_JOB_CONTEXT_KEY] === true
 
         if (shouldSkip) {
           return
@@ -301,11 +324,6 @@ const Emails: CollectionConfig = {
           // - Checking for existing jobs (duplicate prevention)
           // - Creating new job if needed
           // - Returning all job IDs
-          //
-          // Note: the job ids are not written to the email's `jobs` field here because:
-          // 1. The jobs field has filterOptions that dynamically queries jobs by emailId
-          // 2. Updating the relationship in afterChange causes transaction isolation issues
-          //    (the new job isn't committed yet, so the relationship validation fails)
           const { jobIds } = await ensureEmailJob(req.payload, doc.id, {
             // Ties the job to the email as it is now: once another run has
             // made an attempt, this job no longer sends it.
@@ -336,6 +354,15 @@ const Emails: CollectionConfig = {
               if (context) {
                 (context as { emailJobIds?: (number | string)[] }).emailJobIds = jobIds
               }
+            }
+
+            // The document was read back before this hook ran. If the job
+            // was queued just now, its `jobs` is still empty, and the caller
+            // of the create or update gets the job that is there now. A list
+            // that already has jobs is the full one and stays, and so does a
+            // field the read left out (`select`).
+            if (Array.isArray(doc.jobs) && doc.jobs.length === 0) {
+              return { ...doc, jobs: jobIds }
             }
           }
         } catch (error) {
