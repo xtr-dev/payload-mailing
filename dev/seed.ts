@@ -1,6 +1,6 @@
 import type { Payload } from 'payload'
 
-import { devUser } from './helpers/credentials.js'
+import { devUser, editorUser, viewerUser } from './helpers/credentials.js'
 
 export const seed = async (payload: Payload) => {
   // Create example email template
@@ -216,20 +216,23 @@ export const seed = async (payload: Payload) => {
 }
 
 export const seedUser = async (payload: Payload) => {
-  // Create dev user if not exists - called after mailing plugin is initialized
-  const { totalDocs } = await payload.count({
-    collection: 'users' as const,
-    where: {
-      email: {
-        equals: devUser.email,
-      },
-    },
-  })
-
-  if (!totalDocs) {
-    await payload.create({
+  // Create the dev users that do not exist yet - called after the mailing
+  // plugin is initialized, because creating a user queues a welcome email.
+  for (const user of [devUser, editorUser, viewerUser]) {
+    const { totalDocs } = await payload.count({
       collection: 'users' as const,
-      data: devUser,
+      where: {
+        email: {
+          equals: user.email,
+        },
+      },
     })
+
+    if (!totalDocs) {
+      await payload.create({
+        collection: 'users' as const,
+        data: user,
+      })
+    }
   }
 }

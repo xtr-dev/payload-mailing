@@ -254,3 +254,115 @@ describe('list cell of the address fields', () => {
     expect(cellOf(fields, 'bcc')).toBeUndefined()
   })
 })
+
+const EMAIL_JOBS_CELL = '@xtr-dev/payload-mailing/client#EmailJobsCell'
+const EMAIL_JOBS_FIELD = '@xtr-dev/payload-mailing/client#EmailJobsField'
+
+interface JobsFieldAdmin {
+  components?: { Cell?: unknown; Field?: unknown }
+  disabled?: boolean
+}
+
+const jobsAdminOf = (fields: unknown[]) =>
+  (fields.find((f) => (f as { name?: string }).name === 'jobs') as { admin?: JobsFieldAdmin } | undefined)?.admin
+
+const defaultColumnsOf = (result: ReturnType<typeof buildResult>, slug = 'emails') =>
+  (result.collections || []).find((c) => c.slug === slug)!.admin?.defaultColumns
+
+describe('admin components of the jobs field', () => {
+  // Payload's own cell and field for a relationship fetch the related
+  // documents, and `payload-jobs` refuses that request to every user by
+  // default. The plugin's components show the ids without a request.
+  it('are the plugin\'s cell and field by default, with jobs as a list column', () => {
+    const result = buildResult()
+
+    expect(jobsAdminOf(getEmailsFields(result))).toMatchObject({
+      components: { Cell: EMAIL_JOBS_CELL, Field: EMAIL_JOBS_FIELD },
+      readOnly: true,
+    })
+    expect(jobsAdminOf(getEmailsFields(result))?.disabled).toBeUndefined()
+    expect(defaultColumnsOf(result)).toContain('jobs')
+  })
+
+  it('stay with adminPreview: { emails: false }, which only turns the preview off', () => {
+    const admin = jobsAdminOf(getEmailsFields(buildResult({ adminPreview: { emails: false } })))
+
+    expect(admin?.components).toEqual({ Cell: EMAIL_JOBS_CELL, Field: EMAIL_JOBS_FIELD })
+  })
+
+  it('are left out with adminPreview: false, which takes the field out of the admin panel instead', () => {
+    const result = buildResult({ adminPreview: false })
+    const admin = jobsAdminOf(getEmailsFields(result))
+
+    expect(admin?.components).toBeUndefined()
+    expect(admin?.disabled).toBe(true)
+    expect(defaultColumnsOf(result)).toEqual(['subject', 'to', 'status', 'scheduledAt', 'sentAt'])
+  })
+
+  it('keep the field in the API with adminPreview: false', () => {
+    const jobs = getEmailsFields(buildResult({ adminPreview: false })).find(
+      (f) => (f as { name?: string }).name === 'jobs',
+    )
+
+    expect(jobs).toMatchObject({ type: 'relationship', hasMany: true, relationTo: 'payload-jobs', virtual: true })
+    expect((jobs as { hidden?: boolean }).hidden).toBeUndefined()
+  })
+
+  it('do not change the exported Emails collection', () => {
+    buildResult()
+    buildResult({ adminPreview: false })
+
+    expect(jobsAdminOf(Emails.fields)?.components).toBeUndefined()
+    expect(jobsAdminOf(Emails.fields)?.disabled).toBeUndefined()
+    expect(Emails.admin?.defaultColumns).toContain('jobs')
+  })
+
+  it('go on a renamed collection', () => {
+    const fields = getEmailsFields(buildResult({ collections: { emails: 'outbox' } }), 'outbox')
+
+    expect(jobsAdminOf(fields)?.components).toEqual({ Cell: EMAIL_JOBS_CELL, Field: EMAIL_JOBS_FIELD })
+  })
+
+  it('leave a component of the host alone and fill in the other one', () => {
+    const fields = Emails.fields.map((field) =>
+      'name' in field && field.name === 'jobs'
+        ? { ...field, admin: { ...field.admin, components: { Cell: './HostJobsCell' } } }
+        : field,
+    )
+    const admin = jobsAdminOf(getEmailsFields(buildResult({ collections: { emails: { fields } } })))
+
+    expect(admin?.components).toEqual({ Cell: './HostJobsCell', Field: EMAIL_JOBS_FIELD })
+  })
+
+  it('leave a host field named jobs alone when it is not the virtual relationship to payload-jobs', () => {
+    const own = { name: 'jobs', type: 'relationship' as const, hasMany: true, relationTo: 'payload-jobs' }
+    const withComponents = getEmailsFields(buildResult({ collections: { emails: { fields: [own] } } }))
+    const withoutComponents = getEmailsFields(
+      buildResult({ adminPreview: false, collections: { emails: { fields: [own] } } }),
+    )
+
+    expect(withComponents[0]).toBe(own)
+    expect(withoutComponents[0]).toBe(own)
+  })
+
+  it('keep the field in the admin panel with adminPreview: false when the host set admin.disabled to false', () => {
+    const fields = Emails.fields.map((field) =>
+      'name' in field && field.name === 'jobs' ? { ...field, admin: { ...field.admin, disabled: false } } : field,
+    )
+    const admin = jobsAdminOf(
+      getEmailsFields(buildResult({ adminPreview: false, collections: { emails: { fields } } })),
+    )
+
+    expect(admin?.disabled).toBe(false)
+    expect(admin?.components).toBeUndefined()
+  })
+
+  it('leave the default columns of the host alone', () => {
+    const result = buildResult({
+      adminPreview: false,
+      collections: { emails: { admin: { defaultColumns: ['subject', 'jobs'] } } },
+    })
+
+    expect(defaultColumnsOf(result)).toEqual(['subject', 'jobs'])
+  })
+})

@@ -25,6 +25,8 @@ import { UploadFeatureClient as UploadFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { TemplatePreview as TemplatePreview_8442af03cc3fb2889e04ee32939a8fc6 } from '@xtr-dev/payload-mailing/client'
 import { AddressListCell as AddressListCell_8442af03cc3fb2889e04ee32939a8fc6 } from '@xtr-dev/payload-mailing/client'
 import { EmailPreview as EmailPreview_8442af03cc3fb2889e04ee32939a8fc6 } from '@xtr-dev/payload-mailing/client'
+import { EmailJobsCell as EmailJobsCell_8442af03cc3fb2889e04ee32939a8fc6 } from '@xtr-dev/payload-mailing/client'
+import { EmailJobsField as EmailJobsField_8442af03cc3fb2889e04ee32939a8fc6 } from '@xtr-dev/payload-mailing/client'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -56,5 +58,7 @@ export const importMap = {
   "@xtr-dev/payload-mailing/client#TemplatePreview": TemplatePreview_8442af03cc3fb2889e04ee32939a8fc6,
   "@xtr-dev/payload-mailing/client#AddressListCell": AddressListCell_8442af03cc3fb2889e04ee32939a8fc6,
   "@xtr-dev/payload-mailing/client#EmailPreview": EmailPreview_8442af03cc3fb2889e04ee32939a8fc6,
+  "@xtr-dev/payload-mailing/client#EmailJobsCell": EmailJobsCell_8442af03cc3fb2889e04ee32939a8fc6,
+  "@xtr-dev/payload-mailing/client#EmailJobsField": EmailJobsField_8442af03cc3fb2889e04ee32939a8fc6,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

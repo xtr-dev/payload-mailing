@@ -1,4 +1,8 @@
+import type { Browser, Page } from '@playwright/test'
+
 import { expect, test } from '@playwright/test'
+
+import { devUser, editorUser, viewerUser } from './helpers/credentials.js'
 
 // this is an example Playwright e2e test
 test('should render admin panel logo', async ({ page }) => {
@@ -93,4 +97,112 @@ test('lists the recipients of an email as addresses and its queued job', async (
   expect(refused.status()).toBe(400)
 
   await page.request.delete(`/api/emails/${doc.id}`)
+})
+
+// The `jobs` field of an email is a relationship to `payload-jobs`, which
+// nobody can read unless the host grants it. Payload's own relationship cell
+// and field fetch the related documents, so for such a user every emails list
+// and every page of a queued email ended in a refused request: a 403 in the
+// console, a line in the server log and "Untitled - ID: 1" as the job. In the
+// dev app the editor and the viewer cannot read `payload-jobs` and the admin
+// can (see DevRole in helpers/credentials.ts).
+test.describe('the jobs of an email in the admin panel', () => {
+  const logIn = async (page: Page, email: string) => {
+    await page.goto('/admin')
+    await page.fill('#field-email', email)
+    await page.fill('#field-password', 'test')
+    await page.click('.form-submit button')
+    await expect(page).toHaveTitle(/Dashboard/)
+  }
+
+  /**
+   * Collects what must stay empty while a page is used: the responses the
+   * server refused or failed, and the errors the browser console printed.
+   */
+  const watch = (page: Page): string[] => {
+    const problems: string[] = []
+    page.on('response', (response) => {
+      if (response.status() >= 400) {
+        problems.push(`${response.status()} ${response.request().method()} ${response.url()}`)
+      }
+    })
+    page.on('console', (message) => {
+      if (message.type() === 'error') {
+        problems.push(`console: ${message.text()}`)
+      }
+    })
+    return problems
+  }
+
+  /** A queued email that the dev app's job runner leaves alone for a day, made by the admin. */
+  const queueEmail = async (browser: Browser, subject: string) => {
+    const context = await browser.newContext()
+    const login = await context.request.post('/api/users/login', { data: devUser })
+    expect(login.status()).toBe(200)
+    const created = await context.request.post('/api/emails', {
+      data: {
+        html: '<p>Hi</p>',
+        scheduledAt: new Date(Date.now() + 24 * 3600_000).toISOString(),
+        subject,
+        to: ['one@example.com'],
+      },
+    })
+    expect(created.status()).toBe(201)
+    // The admin can read the jobs, so the REST API may answer with the job
+    // itself where another user gets its id.
+    const { doc } = (await created.json()) as { doc: { id: number; jobs: ({ id: number } | number)[] } }
+    expect(doc.jobs).toHaveLength(1)
+    const [job] = doc.jobs
+    return {
+      id: doc.id,
+      jobId: String(typeof job === 'object' ? job.id : job),
+      remove: () => context.request.delete(`/api/emails/${doc.id}`).then(() => context.close()),
+    }
+  }
+
+  for (const user of [editorUser, viewerUser]) {
+    test(`shows the job id to the ${user.role}, who cannot read payload-jobs, without a refused request`, async ({
+      browser,
+      page,
+    }) => {
+      const subject = `Jobs e2e ${user.role} ${Date.now()}`
+      const email = await queueEmail(browser, subject)
+      await logIn(page, user.email)
+      const problems = watch(page)
+
+      await page.goto(`/admin/collections/emails?search=${encodeURIComponent(subject)}`)
+      const row = page.locator('tbody tr', { hasText: subject })
+      await expect(row.locator('td.cell-jobs')).toHaveText(email.jobId)
+      await page.waitForLoadState('networkidle')
+
+      await page.goto(`/admin/collections/emails/${email.id}`)
+      await expect(page.locator('#field-jobs')).toHaveValue(email.jobId)
+      await expect(page.locator('#field-jobs')).toBeDisabled()
+      await page.waitForLoadState('networkidle')
+
+      expect(problems).toEqual([])
+      await email.remove()
+    })
+  }
+
+  test('gives the admin, who can read payload-jobs, the relationship field of Payload', async ({ browser, page }) => {
+    const subject = `Jobs e2e admin ${Date.now()}`
+    const email = await queueEmail(browser, subject)
+    await logIn(page, devUser.email)
+    const problems = watch(page)
+
+    await page.goto(`/admin/collections/emails?search=${encodeURIComponent(subject)}`)
+    const row = page.locator('tbody tr', { hasText: subject })
+    await expect(row.locator('td.cell-jobs')).toHaveText(email.jobId)
+    await page.waitForLoadState('networkidle')
+
+    // The job is a value of the relationship select, from which it can be opened.
+    await page.goto(`/admin/collections/emails/${email.id}`)
+    const value = page.locator('.field-type.relationship#field-jobs, .field-type.relationship:has(#field-jobs)').locator('.rs__multi-value')
+    await expect(value).toContainText(email.jobId)
+    await page.waitForLoadState('networkidle')
+
+    expect(problems).toEqual([])
+    await email.remove()
+  })
 })

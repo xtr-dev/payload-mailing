@@ -15,24 +15,48 @@ Schema change on Postgres and SQLite: the `emails_rels` table loses its
 `payload_jobs_id` column, or is dropped. The section on the `jobs` field
 says which.
 
-### Regenerate the import map for the recipients in the emails list
+What to run after upgrading:
 
-The emails list in the admin panel printed **To** as a JSON array,
-`["ada@example.com"]`. The plugin now sets a list cell on `to`, `cc` and
-`bcc` that shows `ada@example.com, bob@example.com`. The cell is the client
-component `@xtr-dev/payload-mailing/client#AddressListCell` and has to be in
-your import map. Run `payload generate:importmap` after upgrading.
+1. `payload generate:importmap`, for three new admin components. Skip it if
+   your config has `adminPreview: false`.
+2. `payload generate:types`. Only doc comments in the `Email` type change.
+3. On Postgres and SQLite with migrations, `payload migrate:create` and
+   `payload migrate`, before or after the new version is deployed.
 
-If you do not, the app starts and everything else works, but those columns
-are empty, and each time the list is opened the server logs
-`getFromImportMap: PayloadComponent not found in importMap`.
+### Regenerate the import map for the emails list and the `jobs` field
 
-With `adminPreview: false` the plugin does not set the cell and the list
-keeps the JSON, so an app that has that setting needs no new import map
-entry. `adminPreview: { emails: false }` and `{ templates: false }` keep the
-cell. In a field list of your own (`collections.emails.fields`) the cell
-goes on a top-level text field with `hasMany` named `to`, `cc` or `bcc`
-that has no `admin.components.Cell` of its own.
+The plugin has three new client components, and each has to be in your
+import map. Run `payload generate:importmap` after upgrading.
+
+| Import map entry | Where it is used |
+| --- | --- |
+| `@xtr-dev/payload-mailing/client#AddressListCell` | The list cell of `to`, `cc` and `bcc`. The emails list printed **To** as a JSON array, `["ada@example.com"]`, and now shows `ada@example.com, bob@example.com`. |
+| `@xtr-dev/payload-mailing/client#EmailJobsCell` | The list cell of `jobs`. |
+| `@xtr-dev/payload-mailing/client#EmailJobsField` | The `jobs` field on the page of an email. |
+
+The section on the `jobs` field says what the two `jobs` components show.
+
+If you do not regenerate the import map, the app starts and everything else
+works, but the **To** and **Jobs** columns are empty, the page of an email
+has no **Jobs** field, and each time one of those pages is opened the server
+logs `getFromImportMap: PayloadComponent not found in importMap`.
+
+With `adminPreview: false` the plugin sets none of the three, so an app that
+has that setting needs no new import map entry. The emails list then keeps
+the JSON in **To**, and the admin panel does not show `jobs` at all: no
+column, and no field on the page of an email. The API returns `jobs` as it
+does without the setting. `adminPreview: { emails: false }` and
+`{ templates: false }` keep all three components.
+
+In a field list of your own (`collections.emails.fields`):
+
+- The address cell goes on a top-level text field with `hasMany` named `to`,
+  `cc` or `bcc` that has no `admin.components.Cell` of its own.
+- The two `jobs` components go on a top-level field named `jobs` that is a
+  virtual relationship to `payload-jobs`, which it is when you copied the
+  plugin's field. A `Cell` or `Field` component that you set on it stays.
+  With `adminPreview: false` the plugin sets `admin.disabled: true` on that
+  field, unless you set `admin.disabled` yourself.
 
 ### The `jobs` field of an email is looked up, not stored
 
@@ -48,8 +72,12 @@ What happens to your database:
 
 | Database | Change |
 | --- | --- |
-| Postgres, SQLite | `jobs` was the only relationship of the collection stored in the table `emails_rels` (`<slug>_rels` for a renamed collection). If you added no such relationship yourself, the migration drops the table. Otherwise it drops the column `payload_jobs_id` with its index and foreign key. Create and run the migration as described at the top of this page. The plugin never wrote rows there, so data is lost only if your own code wrote `jobs`. |
+| Postgres, SQLite | `jobs` was the only relationship of the collection stored in the table `emails_rels` (`<slug>_rels` for a renamed collection). If you added no such relationship yourself, the migration drops the table: on Postgres it is `DROP TABLE "emails_rels" CASCADE;`. Otherwise it drops the column `payload_jobs_id` with its index and foreign key. Create and run the migration as described at the top of this page. The plugin never wrote rows there, so data is lost only if your own code wrote `jobs`. |
 | MongoDB | Nothing to run. A `jobs` value that a stored document still holds stays there and is ignored. |
+
+The new version does not read or write that table or column, and works the
+same while they are still in the database. You can therefore deploy the new
+version first and run the migration afterwards, or the other way round.
 
 What happens to your code:
 
@@ -73,8 +101,33 @@ one that finds none runs a second query that reads the 100 newest
 `process-email` jobs, in case the database cannot filter on a job's input.
 
 The ids are visible to everyone who can read the email. A job is populated
-(with `depth`), and shown with more than its id in the admin panel, only for
-a user who has read access to `payload-jobs`.
+(with `depth`) only for a user who has read access to `payload-jobs`.
+
+In the admin panel, what a user sees depends on that same read access.
+Payload's `payload-jobs` collection lets nobody read it, an admin included,
+unless your config grants it in `jobs.jobsCollectionOverrides`.
+
+| The user | **Jobs** column of the emails list | **Jobs** field on the page of an email |
+| --- | --- | --- |
+| cannot read `payload-jobs` (every user, by default) | The job ids, such as `12` | A read-only text input with the job ids |
+| can read `payload-jobs` | Payload's relationship cell: the job's title, which is its id unless you gave the jobs collection another `useAsTitle` | Payload's relationship field, from which the job can be opened |
+
+You do not have to grant read access to `payload-jobs` for the admin panel
+to work, and the plugin does not grant it. Grant it if your admins should be
+able to open a job from its email:
+
+```ts
+jobs: {
+  jobsCollectionOverrides: ({ defaultJobsCollection }) => ({
+    ...defaultJobsCollection,
+    access: {
+      ...defaultJobsCollection.access,
+      // Replace with your own rule for who may read jobs.
+      read: ({ req }) => Boolean(req.user),
+    },
+  }),
+},
+```
 
 A job that was queued inside a database transaction appears once the
 transaction has committed.
