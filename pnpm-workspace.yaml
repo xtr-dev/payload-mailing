@@ -10,8 +10,21 @@
 packages:
   - .
 
-# Security floor for a transitive dev-only dependency whose parent pins a
-# vulnerable version (@lexical/headless, via @payloadcms/richtext-lexical, pins
-# happy-dom 20). Remove it once the parent ships happy-dom >= 21.0.4.
+# Security floors for transitive dev-only dependencies whose parents pin a
+# version with a known advisory. None of these packages are installed by a host
+# that adds the published plugin: they come in through this repository's
+# devDependencies (the dev app, the tests and the lint tooling). They live here
+# and not in package.json so the published manifest stays unchanged. Remove an
+# entry once its parent depends on a patched version by itself.
 overrides:
+  # @payloadcms/richtext-lexical > @lexical/headless pins happy-dom 20.
   happy-dom@<21.0.4: ^21.0.4
+  # @payloadcms/db-postgres and db-sqlite > drizzle-kit > @esbuild-kit/* pin esbuild 0.18.
+  esbuild@<0.25.0: ^0.25.0
+  # @payloadcms/eslint-config bundles eslint 9.22.0, which pins @eslint/plugin-kit 0.2.
+  '@eslint/plugin-kit@<0.3.4': ^0.3.4
+  # @payloadcms/eslint-config bundles typescript-eslint 8.26.1, which pins minimatch 9.
+  minimatch@>=7.0.0 <11.0.10: ^11.0.10
+  # @payloadcms/db-mongodb > mongoose 8 pins mongodb ~6.20.0. 6.22.0 is the lowest 6.x
+  # release with the fix for GHSA-77w5-j825-v4qm.
+  mongodb@>=6.11.0 <6.22.0: 6.22.0
