@@ -25,7 +25,7 @@ is sent from the email adapter's default sender.
 | `locale` | `string` (BCP 47) | the runtime's locale | Used by `formatDate` and `formatCurrency`. Without it, `formatCurrency` and the `"long"` date format use `en-US`. |
 | `currency` | `string` (ISO 4217) | `'USD'` | Used by `formatCurrency`. |
 | `timeZone` | `string` (IANA) | server time zone | Used by `formatDate`. |
-| `adminPreview` | `boolean \| { templates?: boolean; emails?: boolean }` | `true` | `templates` adds the **Sample Variables** field and the live preview to the template form. `emails` adds the [preview of a stored email](https://github.com/xtr-dev/payload-mailing#preview-of-a-stored-email). `false` removes both, and the list cell of `to`, `cc` and `bcc` with them: the emails list then prints those fields as JSON arrays, and the plugin needs no import map entry. |
+| `adminPreview` | `boolean \| { templates?: boolean; emails?: boolean }` | `true` | `templates` adds the **Sample Variables** field and the live preview to the template form. `emails` adds the [preview of a stored email](https://github.com/xtr-dev/payload-mailing#preview-of-a-stored-email). `false` removes both, and the plugin's other admin components with them, so that the plugin needs no import map entry: the emails list then prints `to`, `cc` and `bcc` as JSON arrays, and the admin panel does not show the [`jobs`](https://github.com/xtr-dev/payload-mailing/blob/main/docs/collections.md#emails) of an email. |
 | `beforeSend` | `(options, email, { payload, req }) => options` | none | Change the outgoing message. See below. |
 | `resolveSendTimeVariables` | `({ email, names, payload, req }) => values` | none | Values for variables that are not stored. See below. |
 | `resolveInternalLink` | `(fields) => string \| null \| undefined` | none | URL for a rich-text link to another document. See below. |
@@ -227,9 +227,11 @@ its TypeScript types (`MailingPluginConfig`, `SendEmailOptions`,
 as `MailingService` and `processEmailById`. The helpers are undocumented and
 may change in any release.
 
-`@xtr-dev/payload-mailing/client` exports the three admin components:
-`TemplatePreview`, `EmailPreview` and `AddressListCell`, the list cell that
-shows `to`, `cc` and `bcc` as addresses. The plugin refers to them by their
+`@xtr-dev/payload-mailing/client` exports the five admin components:
+`TemplatePreview`, `EmailPreview`, `AddressListCell`, the list cell that
+shows `to`, `cc` and `bcc` as addresses, and `EmailJobsCell` and
+`EmailJobsField`, the list cell and the form field of an email's `jobs`.
+The plugin refers to them by their
 import map paths, such as `@xtr-dev/payload-mailing/client#TemplatePreview`,
 so you do not import them yourself.
 

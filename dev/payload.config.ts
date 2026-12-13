@@ -11,6 +11,8 @@ import { buildConfig } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
+import type { DevRole } from './helpers/credentials.js'
+
 import { testEmailAdapter } from './helpers/testEmailAdapter.js'
 import { seed, seedUser } from './seed.js'
 import { mailingPlugin } from "../src/plugin.js"
@@ -22,6 +24,18 @@ const dirname = path.dirname(filename)
 if (!process.env.ROOT_DIR) {
   process.env.ROOT_DIR = dirname
 }
+
+/**
+ * The role of the logged-in user, or `undefined` when nobody is logged in. A
+ * user without a role (one created before the field existed, or through the
+ * first-user screen) is an admin.
+ */
+const roleOf = (user: unknown): DevRole | undefined =>
+  user ? ((user as { role?: DevRole | null }).role ?? 'admin') : undefined
+
+/** Admins and editors manage the mailing collections. */
+const canManageMailing = ({ req: { user } }: { req: { user: unknown } }) =>
+  roleOf(user) === 'admin' || roleOf(user) === 'editor'
 
 export default buildConfig({
     admin: {
@@ -41,6 +55,13 @@ export default buildConfig({
           {
             name: 'lastName',
             type: 'text',
+          },
+          {
+            // See DevRole in helpers/credentials.ts for what each role may do.
+            name: 'role',
+            type: 'select',
+            defaultValue: 'admin',
+            options: ['admin', 'editor', 'viewer'],
           },
         ],
         hooks: {
@@ -104,8 +125,15 @@ export default buildConfig({
       await seedUser(payload)
     },
     jobs: {
+      // Payload's jobs collection is hidden and readable by nobody. Here it
+      // is shown, and admins can read it, so that the admin panel can be tried
+      // both as a user who can open an email's job and as one who cannot.
       jobsCollectionOverrides: c => {
         if (c.defaultJobsCollection.admin) c.defaultJobsCollection.admin.hidden = false
+        c.defaultJobsCollection.access = {
+          ...c.defaultJobsCollection.access,
+          read: ({ req: { user } }) => roleOf(user) === 'admin',
+        }
         return c.defaultJobsCollection
       },
       autoRun: [
@@ -125,22 +153,23 @@ export default buildConfig({
 
         // The mailing collections deny all access by default (see
         // src/collections/access.ts). Grant access explicitly here so the admin
-        // panel can manage them — restrict to authenticated users in this demo.
+        // panel can manage them: admins and editors manage both, and a viewer
+        // can only read emails.
         collections: {
           emails: {
             access: {
-              create: ({ req: { user } }) => Boolean(user),
-              delete: ({ req: { user } }) => Boolean(user),
+              create: canManageMailing,
+              delete: canManageMailing,
               read: ({ req: { user } }) => Boolean(user),
-              update: ({ req: { user } }) => Boolean(user),
+              update: canManageMailing,
             },
           },
           templates: {
             access: {
-              create: ({ req: { user } }) => Boolean(user),
-              delete: ({ req: { user } }) => Boolean(user),
-              read: ({ req: { user } }) => Boolean(user),
-              update: ({ req: { user } }) => Boolean(user),
+              create: canManageMailing,
+              delete: canManageMailing,
+              read: canManageMailing,
+              update: canManageMailing,
             },
           },
         },

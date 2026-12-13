@@ -109,6 +109,65 @@ const withAddressListCells = (fields: Field[], enabled: boolean): Field[] => {
   })
 }
 
+/**
+ * Import-map paths of the list cell and the form field of an email's `jobs`.
+ * A host has these entries in its import map after `payload generate:importmap`.
+ */
+const EMAIL_JOBS_CELL = '@xtr-dev/payload-mailing/client#EmailJobsCell'
+const EMAIL_JOBS_FIELD = '@xtr-dev/payload-mailing/client#EmailJobsField'
+
+/**
+ * Whether a field is the plugin's `jobs` field: a top-level virtual
+ * relationship of that name to Payload's jobs collection. The fields can be
+ * the host's own, where a field named `jobs` may be something else.
+ */
+const isEmailJobsField = (field: Field): field is Extract<Field, { type: 'relationship' }> =>
+  field.type === 'relationship' &&
+  field.name === 'jobs' &&
+  field.relationTo === 'payload-jobs' &&
+  field.virtual === true
+
+/**
+ * Returns the fields of the emails collection with the `jobs` field made
+ * safe to show to a user who cannot read `payload-jobs`.
+ *
+ * Payload's own cell and form field for a relationship fetch the related
+ * documents through the REST API. Payload's jobs collection denies read to
+ * everyone by default, so on a host that left it so each of those requests
+ * is answered with 403. The plugin's components (see
+ * src/components/EmailJobs.tsx) show the job ids without a request for such
+ * a user and hand over to Payload's components for a user who can read the
+ * jobs.
+ *
+ * With `enabled` false, for an app that does not regenerate its import map,
+ * the components cannot be used. The field is then left out of the admin
+ * panel (`admin.disabled`), because showing it with Payload's components
+ * would bring the refused requests back. The API still returns it.
+ *
+ * What the host set on its own copy of the field stays: a `Cell` or `Field`
+ * component, and an `admin.disabled` of either value.
+ */
+const withEmailJobsComponents = (fields: Field[], enabled: boolean): Field[] =>
+  fields.map((field) => {
+    if (!isEmailJobsField(field)) {
+      return field
+    }
+    if (!enabled) {
+      return { ...field, admin: { ...field.admin, disabled: field.admin?.disabled ?? true } } as typeof field
+    }
+    return {
+      ...field,
+      admin: {
+        ...field.admin,
+        components: {
+          ...field.admin?.components,
+          Cell: field.admin?.components?.Cell ?? EMAIL_JOBS_CELL,
+          Field: field.admin?.components?.Field ?? EMAIL_JOBS_FIELD,
+        },
+      },
+    } as typeof field
+  })
+
 export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Config): Config => {
   const queueName = pluginConfig.queue || 'default'
 
@@ -134,11 +193,12 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
     typeof adminPreview === 'object' && adminPreview !== null ? adminPreview.templates !== false : adminPreview !== false
   const enableEmailPreview =
     typeof adminPreview === 'object' && adminPreview !== null ? adminPreview.emails !== false : adminPreview !== false
-  // The list cell of the address fields is a third component from the import
-  // map. Only `adminPreview: false`, the setting for an app that does not
-  // regenerate its import map, leaves it out: turning off one of the two
-  // previews says nothing about the import map.
-  const enableAddressListCells = adminPreview !== false
+  // The list cell of the address fields and the cell and form field of `jobs`
+  // are three more components from the import map. Only `adminPreview: false`,
+  // the setting for an app that does not regenerate its import map, leaves
+  // them out: turning off one of the two previews says nothing about the
+  // import map.
+  const enableListComponents = adminPreview !== false
   const baseTemplatesCollection = createEmailTemplatesCollection(
     pluginConfig.richTextEditor,
     layoutNames,
@@ -173,6 +233,11 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
     // Ensure admin config is properly merged
     admin: {
       ...Emails.admin,
+      // Without its components the `jobs` field is not in the admin panel
+      // (see withEmailJobsComponents), so it cannot be a column either.
+      defaultColumns: enableListComponents
+        ? Emails.admin?.defaultColumns
+        : Emails.admin?.defaultColumns?.filter((column) => column !== 'jobs'),
       ...emailsOverrides.admin,
     },
     // Ensure access config is properly merged
@@ -182,7 +247,10 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
     },
     fields: withEmailPreview(
       // Update relationship fields to point to correct templates collection
-      withAddressListCells(emailsOverrides.fields || Emails.fields, enableAddressListCells).map((field: Field) => {
+      withEmailJobsComponents(
+        withAddressListCells(emailsOverrides.fields || Emails.fields, enableListComponents),
+        enableListComponents,
+      ).map((field: Field) => {
         if (field &&
             typeof field === 'object' &&
             'name' in field &&

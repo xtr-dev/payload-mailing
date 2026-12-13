@@ -12,10 +12,18 @@ source changes are picked up without a build. It uses SQLite (`dev/dev.db`;
 set `DATABASE_URI` to use another file) and a test email adapter that logs each
 email and keeps it in memory instead of sending it.
 
-On start it seeds a `welcome-email` template and a user
-`dev@payloadcms.com` / `test`. Useful pages:
+On start it seeds a `welcome-email` template and three users, all with the
+password `test`:
 
-- `/admin`: Payload admin (**Mailing → Email Templates / Emails**, plus the jobs collection)
+| User | Role | Can |
+| --- | --- | --- |
+| `dev@payloadcms.com` | `admin` | Manage emails and templates, and read `payload-jobs`. |
+| `editor@payloadcms.com` | `editor` | Manage emails and templates. Cannot read `payload-jobs`, like every user of a host that kept Payload's default access to that collection. |
+| `viewer@payloadcms.com` | `viewer` | Read emails. |
+
+Useful pages:
+
+- `/admin`: Payload admin (**Mailing → Email Templates / Emails**, plus the jobs collection for the admin)
 - `/mailing-test`: send or schedule an email from a template or raw HTML
 - `/sent-emails`: what the test adapter received
 - `POST /api/test-email`, `POST /api/process-emails`, `GET /api/sent-emails`: the same from scripts

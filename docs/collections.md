@@ -30,11 +30,18 @@ retry. Payload deletes a job when it has finished, so a sent email lists none
 unless your config sets `deleteJobOnComplete: false`. The lookup is one query
 on `payload-jobs` for each `find` or `findByID` of emails, and none when
 `select` leaves the field out. The ids are visible to everyone who can read
-the email. More than the id, in the admin panel or with `depth`, needs read
+the email. A job is populated with `depth` only for a user who has read
 access to `payload-jobs`. A `where` on the field fails with a `QueryError`
 and a `sort` on it is ignored. A value written to it is ignored too, and a
 job queued inside a database transaction is listed once the transaction has
 committed.
+
+In the admin panel the **Jobs** column and the **Jobs** field of an email
+show the job ids. Payload's `payload-jobs` collection lets nobody read it
+unless your config grants that in `jobs.jobsCollectionOverrides`. A user who
+has that read access gets Payload's own relationship cell and field instead,
+from which the job can be opened. With `adminPreview: false` the admin panel
+does not show `jobs`, and the API still returns it.
 
 ## `email-templates`
 

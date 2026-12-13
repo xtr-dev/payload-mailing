@@ -139,6 +139,7 @@ export interface User {
   id: number;
   firstName?: string | null;
   lastName?: string | null;
+  role?: ('admin' | 'editor' | 'viewer') | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -545,6 +546,7 @@ export interface PayloadMigration {
 export interface UsersSelect<T extends boolean = true> {
   firstName?: T;
   lastName?: T;
+  role?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
