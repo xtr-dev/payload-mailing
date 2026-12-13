@@ -2,6 +2,19 @@
 
 Releases up to v0.6.0, and notes written before the switch to generated changelogs, are in [changelog/HISTORY.md](changelog/HISTORY.md).
 
+## [0.14.0](https://github.com/xtr-dev/payload-mailing/compare/v0.13.0...v0.14.0) - 2026-12-13
+
+### Breaking
+- check the addresses of an email that is created without sendEmail ([#205](https://github.com/xtr-dev/payload-mailing/issues/205)) ([f3f821d](https://github.com/xtr-dev/payload-mailing/commit/f3f821d026c75e0c7b81726b9c1fb2a45346e2c3))
+- look up the jobs of an email when it is read ([#204](https://github.com/xtr-dev/payload-mailing/issues/204)) ([f11cf67](https://github.com/xtr-dev/payload-mailing/commit/f11cf67dec35bb7f4279654a4a813d4bd02b031a))
+
+### Fixes
+- show the jobs of an email without requesting payload-jobs ([#207](https://github.com/xtr-dev/payload-mailing/issues/207)) ([31b189c](https://github.com/xtr-dev/payload-mailing/commit/31b189c7190b4f5de229c56cd7652b99ef1b36ce))
+- show recipients as addresses in the emails list ([#206](https://github.com/xtr-dev/payload-mailing/issues/206)) ([326e01f](https://github.com/xtr-dev/payload-mailing/commit/326e01fcdd5b5431fdeb693e415966ceccfd78e8))
+
+### Other
+- name the 0.14.0 section in the upgrade guide ([#208](https://github.com/xtr-dev/payload-mailing/issues/208)) ([d067060](https://github.com/xtr-dev/payload-mailing/commit/d067060b58021ace577e5f4eb5fa4d1272fe1610))
+
 ## [0.13.0](https://github.com/xtr-dev/payload-mailing/compare/v0.12.0...v0.13.0) - 2026-12-12
 
 ### Breaking

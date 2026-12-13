@@ -3,6 +3,83 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.14.0",
+      "date": "2026-12-13",
+      "commit": "d067060",
+      "breaking": true,
+      "groups": {
+        "breaking": [
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "check the addresses of an email that is created without sendEmail (#205)",
+            "commit": "f3f821d",
+            "hash": "f3f821d026c75e0c7b81726b9c1fb2a45346e2c3",
+            "breaking": true,
+            "notes": []
+          },
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "look up the jobs of an email when it is read (#204)",
+            "commit": "f11cf67",
+            "hash": "f11cf67dec35bb7f4279654a4a813d4bd02b031a",
+            "breaking": true,
+            "notes": []
+          }
+        ],
+        "fixes": [
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "show the jobs of an email without requesting payload-jobs (#207)",
+            "commit": "31b189c",
+            "hash": "31b189c7190b4f5de229c56cd7652b99ef1b36ce",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "show recipients as addresses in the emails list (#206)",
+            "commit": "326e01f",
+            "hash": "326e01fcdd5b5431fdeb693e415966ceccfd78e8",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "check the addresses of an email that is created without sendEmail (#205)",
+            "commit": "f3f821d",
+            "hash": "f3f821d026c75e0c7b81726b9c1fb2a45346e2c3",
+            "breaking": true,
+            "notes": []
+          },
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "look up the jobs of an email when it is read (#204)",
+            "commit": "f11cf67",
+            "hash": "f11cf67dec35bb7f4279654a4a813d4bd02b031a",
+            "breaking": true,
+            "notes": []
+          }
+        ],
+        "other": [
+          {
+            "type": "docs",
+            "scope": null,
+            "description": "name the 0.14.0 section in the upgrade guide (#208)",
+            "commit": "d067060",
+            "hash": "d067060b58021ace577e5f4eb5fa4d1272fe1610",
+            "breaking": false,
+            "notes": []
+          }
+        ]
+      }
+    },
+    {
       "version": "0.13.0",
       "date": "2026-12-12",
       "commit": "51ca43f",
