@@ -184,7 +184,7 @@ const Emails: CollectionConfig = {
       name: 'attempts',
       type: 'number',
       admin: {
-        description: 'Number of send attempts made',
+        description: 'Number of failed send attempts',
       },
       defaultValue: 0,
     },

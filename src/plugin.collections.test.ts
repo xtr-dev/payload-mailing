@@ -129,6 +129,14 @@ describe('drafts on the emails collection', () => {
 describe('fields of the default emails collection', () => {
   const emailFields = () => buildPlugin({}).collections?.find(({ slug }) => slug === 'emails')?.fields || []
 
+  it('describes attempts as what the plugin counts: the sends that failed', () => {
+    // The count goes up when a send fails and stays 0 on an email that was
+    // delivered at the first try, so "send attempts made" would be wrong.
+    expect(findField(emailFields(), 'attempts')).toMatchObject({
+      admin: { description: 'Number of failed send attempts' },
+    })
+  })
+
   it('stores nothing for jobs: the field is virtual and filled when an email is read', () => {
     const jobs = findField(emailFields(), 'jobs') as { hooks?: { afterRead?: unknown[] } } & Field
     expect(jobs).toMatchObject({

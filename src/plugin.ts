@@ -74,6 +74,41 @@ const withEmailPreview = (fields: Field[], enabled: boolean): Field[] => {
   return [...fields.slice(0, htmlIndex), emailPreviewField(), ...fields.slice(htmlIndex)]
 }
 
+/**
+ * Import-map path of the list cell for the address fields. A host has this
+ * entry in its import map after `payload generate:importmap`.
+ */
+const ADDRESS_LIST_CELL = '@xtr-dev/payload-mailing/client#AddressListCell'
+
+/**
+ * Returns the fields of the emails collection with the plugin's list cell on
+ * `to`, `cc` and `bcc`, so the list view shows addresses instead of the JSON
+ * that Payload prints for a text field with several values.
+ *
+ * Like the stored-email preview, the fields can be the host's own, so the
+ * cell only goes on a top-level text field with `hasMany` under one of those
+ * names, and never replaces a cell the host set.
+ */
+const withAddressListCells = (fields: Field[], enabled: boolean): Field[] => {
+  if (!enabled) {
+    return fields
+  }
+  return fields.map((field) => {
+    if (
+      field.type !== 'text' ||
+      !field.hasMany ||
+      !['bcc', 'cc', 'to'].includes(field.name) ||
+      field.admin?.components?.Cell
+    ) {
+      return field
+    }
+    return {
+      ...field,
+      admin: { ...field.admin, components: { ...field.admin?.components, Cell: ADDRESS_LIST_CELL } },
+    } as typeof field
+  })
+}
+
 export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Config): Config => {
   const queueName = pluginConfig.queue || 'default'
 
@@ -99,6 +134,11 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
     typeof adminPreview === 'object' && adminPreview !== null ? adminPreview.templates !== false : adminPreview !== false
   const enableEmailPreview =
     typeof adminPreview === 'object' && adminPreview !== null ? adminPreview.emails !== false : adminPreview !== false
+  // The list cell of the address fields is a third component from the import
+  // map. Only `adminPreview: false`, the setting for an app that does not
+  // regenerate its import map, leaves it out: turning off one of the two
+  // previews says nothing about the import map.
+  const enableAddressListCells = adminPreview !== false
   const baseTemplatesCollection = createEmailTemplatesCollection(
     pluginConfig.richTextEditor,
     layoutNames,
@@ -142,7 +182,7 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
     },
     fields: withEmailPreview(
       // Update relationship fields to point to correct templates collection
-      (emailsOverrides.fields || Emails.fields).map((field: Field) => {
+      withAddressListCells(emailsOverrides.fields || Emails.fields, enableAddressListCells).map((field: Field) => {
         if (field &&
             typeof field === 'object' &&
             'name' in field &&

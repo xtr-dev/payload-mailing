@@ -8,7 +8,7 @@ The two collections that `@xtr-dev/payload-mailing` adds, in the admin group
 
 | Field | Description |
 | --- | --- |
-| `to`, `cc`, `bcc` | Recipient addresses, stored as arrays. Each one is a plain address such as `ada@example.com`. A comma-separated string is split into an array. |
+| `to`, `cc`, `bcc` | Recipient addresses, stored as arrays. Each one is a plain address such as `ada@example.com`. A comma-separated string is split into an array. The emails list shows them as `ada@example.com, bob@example.com`. |
 | `from`, `fromName`, `replyTo` | Sender and reply-to. `from` and `replyTo` hold one plain address each. |
 | `subject`, `html`, `text` | The rendered message. A [send-time variable](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#send-time-variables) is stored as its placeholder. |
 | `template`, `templateSlug` | The template the email was rendered from, if any. |

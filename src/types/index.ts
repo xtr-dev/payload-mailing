@@ -158,7 +158,10 @@ export interface MailingPluginConfig {
    * Each is a `ui` field with a client component from
    * `@xtr-dev/payload-mailing/client`, which has to be in the host's import
    * map. `false` leaves out both, for an app that does not regenerate its
-   * import map; an object turns them off one at a time. Without the template
+   * import map, and with them the list cell that shows `to`, `cc` and `bcc`
+   * as addresses, the plugin's third component from that map; the emails
+   * list then prints those fields as JSON arrays. An object turns the previews
+   * off one at a time and keeps the cell. Without the template
    * preview the `sampleVariables` field is left out as well. The
    * `/mailing/preview-template` endpoint is registered whatever this is set to.
    */
