@@ -9,7 +9,7 @@ needs a migration on Postgres and SQLite: run `payload migrate:create`, review
 the file, then `payload migrate`. In development with schema push, Payload
 applies the change on the next start. MongoDB needs nothing.
 
-## Unreleased
+## To 0.14.0
 
 Schema change on Postgres and SQLite: the `emails_rels` table loses its
 `payload_jobs_id` column, or is dropped. The section on the `jobs` field
