@@ -4,32 +4,47 @@ import type { BaseEmailTemplateDocument, MailingContext, PayloadID, PayloadRelat
 
 import { validateRequiredTemplateVariables } from './templateVariables.js'
 
+// The local part and a dot-separated host name, each label starting and ending
+// with a letter or digit. Display names, angle brackets, spaces and commas do
+// not match.
+const PLAIN_ADDRESS = /^[\w.!#$%&'*+/=?^`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i
+
 /**
- * Parse and validate email addresses
+ * Whether `value` is an address the plugin stores and sends to: a bare
+ * `local@domain.tld`. The `Name <address>` form is not, and neither is a
+ * domain without a dot (`user@localhost`).
+ *
+ * This is the one rule for every address of an email. `sendEmail` applies it
+ * to what it is given, and the emails collection applies it to documents that
+ * are created or changed without `sendEmail`.
+ */
+export const isPlainEmailAddress = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !PLAIN_ADDRESS.test(value)) {return false}
+  if (value.includes('..') || value.startsWith('.') || value.endsWith('.')) {return false}
+  if (value.includes('@.') || value.includes('.@')) {return false}
+  const parts = value.split('@')
+  return parts.length === 2 && parts[1].includes('.')
+}
+
+/**
+ * Splits a comma-separated string of addresses into its entries, trimmed and
+ * without empty ones. `'a@x.org, b@x.org'` and `'a@x.org,b@x.org,'` both give
+ * two entries, and a string of only separators gives none.
+ */
+export const splitAddressList = (value: string): string[] =>
+  value.split(',').map(email => email.trim()).filter(Boolean)
+
+/**
+ * Turns the addresses `sendEmail` was given, one string, a comma-separated
+ * string or an array, into the list that is stored. Throws when an entry is
+ * not a plain address (see `isPlainEmailAddress`).
  */
 export const parseAndValidateEmails = (emails: null | string | string[] | undefined): string[] | undefined => {
   if (!emails || emails === null) {return undefined}
 
-  let emailList: string[]
-  if (Array.isArray(emails)) {
-    emailList = emails
-  } else {
-    emailList = emails.split(',').map(email => email.trim()).filter(Boolean)
-  }
+  const emailList = Array.isArray(emails) ? emails : splitAddressList(emails)
 
-  // RFC 5322 compliant email validation
-  const emailRegex = /^[\w.!#$%&'*+/=?^`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i
-  const invalidEmails = emailList.filter(email => {
-    // Check basic format
-    if (!emailRegex.test(email)) {return true}
-    // Check for common invalid patterns
-    if (email.includes('..') || email.startsWith('.') || email.endsWith('.')) {return true}
-    if (email.includes('@.') || email.includes('.@')) {return true}
-    // Check domain has at least one dot
-    const parts = email.split('@')
-    if (parts.length !== 2 || !parts[1].includes('.')) {return true}
-    return false
-  })
+  const invalidEmails = emailList.filter(email => !isPlainEmailAddress(email))
 
   if (invalidEmails.length > 0) {
     throw new Error(`Invalid email addresses: ${invalidEmails.join(', ')}`)

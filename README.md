@@ -253,7 +253,9 @@ Fields in `data`:
 
 Addresses must be plain, such as `ada@example.com`. `sendEmail` throws on the
 `Name <address>` form and on a domain without a dot, such as
-`user@localhost`. Fields that you [added to the collection](#collection-overrides-and-status-hooks)
+`user@localhost`. The emails collection refuses the same addresses with a
+`ValidationError` when a document is created or changed without `sendEmail`.
+Fields that you [added to the collection](#collection-overrides-and-status-hooks)
 can be passed in `data` too. In TypeScript, call `sendEmail<Email>(...)` with
 the `Email` type from your `payload-types.ts` for that: without the type
 argument the compiler rejects a field the plugin does not define.
@@ -581,7 +583,7 @@ use the Local API, which skips access control.
 | Grant | Consequence |
 | --- | --- |
 | `emails.read` | Shows every email with its recipients, variables and rendered body. These often hold sign-in links, reset links and one-time codes, so a user who can read them can take over other accounts. Keep such values out of the collection with [send-time variables](#secrets-in-an-email). |
-| `emails.create`, `emails.update` | Creating an `emails` document through the API queues it for sending, and so does setting one back to `pending`. Whoever has these can send mail from your domain. The quick start leaves both denied. |
+| `emails.create`, `emails.update` | Creating an `emails` document through the API queues it for sending, and so does setting one back to `pending`. Whoever has these can send mail from your domain. The addresses of such a document are checked like those given to `sendEmail`. The quick start leaves both denied. |
 | `templates.read`, `templates.delete` | Shows the templates in the admin panel, and lets a user remove one. A send that names a deleted template throws. A user with `read` only gets a preview of the saved template, rendered with its saved **Sample Variables**. |
 | `templates.create`, `templates.update` | Controls the wording and links of the mail you send, and allows `\| raw` on a variable. A preview of unsaved changes needs one of the two. |
 

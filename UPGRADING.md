@@ -60,6 +60,37 @@ a user who has read access to `payload-jobs`.
 A job that was queued inside a database transaction appears once the
 transaction has committed.
 
+### An emails document created or changed without `sendEmail` has its addresses checked
+
+Until now only `sendEmail` checked addresses. A document created through
+REST, GraphQL, the admin form or `payload.create` was queued and sent with
+whatever it held. The emails collection now validates `to`, `cc`, `bcc`,
+`from` and `replyTo` with the rule `sendEmail` uses: a plain address such as
+`ada@example.com`. Such a create or update now fails with a `ValidationError`
+(status 400 over the API) when a field holds:
+
+- the `Name <address>` form, such as `Ada <ada@example.com>`
+- a domain without a dot, such as `ada@localhost`
+- anything else that is not an address
+
+If your code creates emails with a display name in an address, pass the bare
+address. For the sender, put the name in `fromName`. There is no field for a
+recipient's name.
+
+A comma-separated string given for `to`, `cc` or `bcc` is split into a list,
+as `sendEmail` does with it. Before, Postgres and SQLite stored an empty
+list for such a string, and MongoDB stored the whole string as one
+recipient. `from` and `replyTo` take one address each.
+
+Nothing changes for `sendEmail`, the `schedule-email` task and the plugin's
+retries. Emails that are already stored are not checked again: the check
+runs on a create, and on an update only for an address field whose value
+changes. A stored email with a `Name <address>` recipient is still sent, and
+you can still set it back to `pending`.
+
+If you replace the collection's fields with `collections.emails.fields`,
+your fields have no such check unless you take them from `Emails.fields`.
+
 ## To 0.13.0
 
 No schema change.
