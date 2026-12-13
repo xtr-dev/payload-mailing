@@ -66,7 +66,7 @@ a Payload task that calls `sendEmail` from a workflow.
 
 ## Requirements
 
-PayloadCMS ^3.37.0 · Node.js ^18.20.2 || >=20.9.0
+PayloadCMS ^3.37.0 · Node.js ^22.23.5 || ^24.22.3 || >=26.13.1
 
 - **Peer dependencies:** `payload` and `@payloadcms/richtext-lexical`. The
   template content field is a Lexical editor, even if your app uses another
