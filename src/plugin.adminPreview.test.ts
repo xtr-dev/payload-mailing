@@ -204,3 +204,53 @@ describe('emailPreviewField', () => {
     })
   })
 })
+
+const ADDRESS_LIST_CELL = '@xtr-dev/payload-mailing/client#AddressListCell'
+
+const cellOf = (fields: unknown[], name: string) =>
+  (fields.find((f) => (f as { name?: string }).name === name) as { admin?: { components?: { Cell?: unknown } } })
+    ?.admin?.components?.Cell
+
+describe('list cell of the address fields', () => {
+  // Payload's own cell prints a text field with several values as JSON,
+  // `["ada@example.com"]`, so these fields need a cell of the plugin.
+  it.each(['to', 'cc', 'bcc'])('is set on %s by default', (name) => {
+    expect(cellOf(getEmailsFields(buildResult()), name)).toBe(ADDRESS_LIST_CELL)
+  })
+
+  it('stays with adminPreview: { emails: false }, which only turns the preview off', () => {
+    expect(cellOf(getEmailsFields(buildResult({ adminPreview: { emails: false } })), 'to')).toBe(ADDRESS_LIST_CELL)
+  })
+
+  it('is left out with adminPreview: false, for an app without a regenerated import map', () => {
+    const fields = getEmailsFields(buildResult({ adminPreview: false }))
+    for (const name of ['to', 'cc', 'bcc']) {
+      expect(cellOf(fields, name)).toBeUndefined()
+    }
+  })
+
+  it('does not change the exported Emails collection', () => {
+    buildResult()
+    expect(cellOf(Emails.fields, 'to')).toBeUndefined()
+  })
+
+  it('goes on a host field list that keeps the address fields, and leaves a cell of the host alone', () => {
+    const fields = getEmailsFields(
+      buildResult({
+        collections: {
+          emails: {
+            fields: [
+              { name: 'to', type: 'text', hasMany: true },
+              { name: 'cc', type: 'text', admin: { components: { Cell: './HostCell' } }, hasMany: true },
+              // One address in a plain text field: Payload's cell shows it as it is.
+              { name: 'bcc', type: 'text' },
+            ],
+          },
+        },
+      }),
+    )
+    expect(cellOf(fields, 'to')).toBe(ADDRESS_LIST_CELL)
+    expect(cellOf(fields, 'cc')).toBe('./HostCell')
+    expect(cellOf(fields, 'bcc')).toBeUndefined()
+  })
+})

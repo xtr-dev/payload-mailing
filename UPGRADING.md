@@ -15,6 +15,25 @@ Schema change on Postgres and SQLite: the `emails_rels` table loses its
 `payload_jobs_id` column, or is dropped. The section on the `jobs` field
 says which.
 
+### Regenerate the import map for the recipients in the emails list
+
+The emails list in the admin panel printed **To** as a JSON array,
+`["ada@example.com"]`. The plugin now sets a list cell on `to`, `cc` and
+`bcc` that shows `ada@example.com, bob@example.com`. The cell is the client
+component `@xtr-dev/payload-mailing/client#AddressListCell` and has to be in
+your import map. Run `payload generate:importmap` after upgrading.
+
+If you do not, the app starts and everything else works, but those columns
+are empty, and each time the list is opened the server logs
+`getFromImportMap: PayloadComponent not found in importMap`.
+
+With `adminPreview: false` the plugin does not set the cell and the list
+keeps the JSON, so an app that has that setting needs no new import map
+entry. `adminPreview: { emails: false }` and `{ templates: false }` keep the
+cell. In a field list of your own (`collections.emails.fields`) the cell
+goes on a top-level text field with `hasMany` named `to`, `cc` or `bcc`
+that has no `admin.components.Cell` of its own.
+
 ### The `jobs` field of an email is looked up, not stored
 
 `jobs` on the emails collection was a stored relationship to `payload-jobs`

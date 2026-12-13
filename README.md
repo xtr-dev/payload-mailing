@@ -153,8 +153,9 @@ Four things in this config are easy to get wrong:
   releases. A template with a syntax error is then sent with the broken tags
   visible, and only the server log has the error.
 
-**3. Regenerate the import map and types.** The plugin has two previews in
-the admin panel, one on the template form and one on a stored email. Each
+**3. Regenerate the import map and types.** The plugin has three components
+in the admin panel: a preview on the template form, a preview on a stored
+email, and the cell that shows the recipients in the emails list. Each
 needs an import map entry, and the types command adds `Email` and `EmailTemplate` to
 your `payload-types.ts`. The dev server regenerates the import map itself, so
 the first command is only needed before a production build.
@@ -731,7 +732,7 @@ has all of them, every export of the package, and the less common
 | `processingTimeout` | `number` (ms) | `900000` | How long an email may stay `processing` before `retryFailedEmails` releases it. |
 | `strictTemplates` | `boolean` | `false` | With `true`, `sendEmail` throws a `TemplateRenderError` for a template that does not render. With `false` the email is sent with the broken tags visible. `false` is the default to stay compatible with earlier releases. Use `true` in a new project. |
 | `layouts`, `defaultLayout` | object, `string` | none | HTML around the template body. See [Templates](#templates). |
-| `adminPreview` | `boolean \| { templates?: boolean; emails?: boolean }` | `true` | The preview on the template form (`templates`) and the one on a stored email (`emails`). `false` removes both. See [Preview of a stored email](#preview-of-a-stored-email). |
+| `adminPreview` | `boolean \| { templates?: boolean; emails?: boolean }` | `true` | The preview on the template form (`templates`) and the one on a stored email (`emails`). `false` removes both, and also the cell that shows recipients as addresses in the emails list, so the plugin then needs no import map entry. See [Preview of a stored email](#preview-of-a-stored-email). |
 | `beforeSend` | `(options, email, { payload, req }) => options` | none | Changes the outgoing message right before each delivery attempt, for example to add [attachments](https://github.com/xtr-dev/payload-mailing/blob/main/docs/recipes.md#attachments). If it throws, the attempt counts as a failed send and is retried like one. |
 | `resolveSendTimeVariables` | `({ email, names, payload, req }) => values` | none | Returns the values of the variables a send named in `template.sendTimeVariables`. Called on every delivery attempt. See [Secrets in an email](#secrets-in-an-email). |
 
@@ -744,7 +745,7 @@ has all of them, every export of the package, and the less common
 | An email is `sent` but nothing arrived. | Without an `email` adapter in the Payload config, Payload only logs the email. Look for `No email adapter provided` in the server log. |
 | An email stays `processing`. | The process stopped during the send. Add the route from [Recommended production setup](#recommended-production-setup). |
 | The app does not start: `the emails collection "emails" has drafts enabled`. | `versions.drafts` is set on the emails collection, which the plugin does not support. Remove it from `collections.emails`, or from the plugin that adds it. See [Limits](#limits). |
-| The preview is missing from the template form or from an email, and the server log has `getFromImportMap: PayloadComponent not found in importMap`. | Run `payload generate:importmap` and restart the app. |
+| The preview is missing from the template form or from an email, or the **To** column of the emails list is empty, and the server log has `getFromImportMap: PayloadComponent not found in importMap`. | Run `payload generate:importmap` and restart the app. |
 | The email contains a literal `{{ name }}` or `{% if %}`. | The template has a syntax error and `strictTemplates` is off. The server log has the error. |
 
 ## Upgrade notes

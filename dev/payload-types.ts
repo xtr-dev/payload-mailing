@@ -338,7 +338,7 @@ export interface Email {
    */
   status: 'pending' | 'processing' | 'sent' | 'failed';
   /**
-   * Number of send attempts made
+   * Number of failed send attempts
    */
   attempts?: number | null;
   /**
