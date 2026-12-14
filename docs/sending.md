@@ -45,6 +45,7 @@ Addresses must be plain, such as `ada@example.com`. `sendEmail` throws on the
 `Name <address>` form and on a domain without a dot, such as
 `user@localhost`. The emails collection refuses the same addresses with a
 `ValidationError` when a document is created or changed without `sendEmail`.
+
 Fields that you [added to the collection](https://github.com/xtr-dev/payload-mailing/blob/main/docs/collections.md#collection-overrides-and-status-hooks)
 can be passed in `data` too. In TypeScript, call `sendEmail<Email>(...)` with
 the `Email` type from your `payload-types.ts` for that: without the type
@@ -106,7 +107,9 @@ plugin logs one warning at startup.
 ## Secrets in an email
 
 The `emails` collection stores the rendered subject, body and variables of
-every email, and whoever can read the collection can read them. For a value
+every email, and whoever can read the collection can read them.
+
+For a value
 that only the recipient may see, such as the access token in an order link or
 a sign-in link, name the variable in `template.sendTimeVariables`. The email
 is then stored with a placeholder in its place, and the plugin asks your

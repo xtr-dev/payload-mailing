@@ -39,7 +39,9 @@ part of the email, which is one more reason to keep `emails.read` to staff.
 The `emails` collection has no attachments field. Add attachments to the
 outgoing message in the `beforeSend` option, from data you can find again by
 something stored on the email, such as a variable. The hook runs again on
-every retry. The `attachments` format is the email adapter's, here
+every retry.
+
+The `attachments` format is the email adapter's, here
 nodemailer's, and `renderInvoicePdf` stands for your own function that
 returns a `Buffer`.
 
@@ -58,9 +60,12 @@ mailingPlugin({
 
 The rich-text content cannot hold images: an image uploaded in the editor is
 left out of the email. Use an absolute URL to a file you host, in one of two
-places. A logo that every email shares goes in a layout, which is plain HTML
-in the plugin config. An image that differs per email is passed as a variable
-and written as `{{ photo | raw }}` in the content (`{{{ photo }}}` with Mustache).
+places:
+
+- A logo that every email shares goes in a layout, which is plain HTML
+  in the plugin config.
+- An image that differs per email is passed as a variable
+  and written as `{{ photo | raw }}` in the content (`{{{ photo }}}` with Mustache).
 
 ```typescript
 // Plugin options: a layout around every template

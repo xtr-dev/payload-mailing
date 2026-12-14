@@ -15,13 +15,15 @@ use the Local API, which skips access control.
 | `templates.create`, `templates.update` | Controls the wording and links of the mail you send, and allows `\| raw` on a variable. A preview of unsaved changes needs one of the two. |
 
 A stored email is shown in a frame that runs no scripts and cannot reach the
-admin panel, but the frame loads the email's remote images like a mail
+admin panel. The frame does load the email's remote images, as a mail
 client does, so the server that hosts an image sees the IP address of the
 admin who opens the email, and a tracking pixel counts it as opened.
 
 Emails are kept forever, including `variables`, `html` and `text`. Nothing
 deletes them, and there is no option to skip storing. The only values that
-are not stored are those of [send-time variables](https://github.com/xtr-dev/payload-mailing/blob/main/docs/sending.md#secrets-in-an-email). Delete old
+are not stored are those of [send-time variables](https://github.com/xtr-dev/payload-mailing/blob/main/docs/sending.md#secrets-in-an-email).
+
+Delete old
 emails yourself, for example from a scheduled task. This call deletes emails
 that were sent or failed more than 30 days ago and leaves the others alone:
 

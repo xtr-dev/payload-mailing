@@ -1,6 +1,6 @@
 # Collection fields
 
-The two collections that `@xtr-dev/payload-mailing` adds, in the admin group
+`@xtr-dev/payload-mailing` adds two collections, in the admin group
 **Mailing**. How to rename or extend them is under
 [the `collections` option](https://github.com/xtr-dev/payload-mailing/blob/main/docs/reference.md#the-collections-option).
 
@@ -27,11 +27,17 @@ the `Name <address>` form and a domain without a dot, such as
 
 `jobs` lists the job of an email that waits for its `scheduledAt` or for a
 retry. Payload deletes a job when it has finished, so a sent email lists none
-unless your config sets `deleteJobOnComplete: false`. The lookup is one query
+unless your config sets `deleteJobOnComplete: false`.
+
+The lookup is one query
 on `payload-jobs` for each `find` or `findByID` of emails, and none when
-`select` leaves the field out. The ids are visible to everyone who can read
+`select` leaves the field out.
+
+The ids are visible to everyone who can read
 the email. A job is populated with `depth` only for a user who has read
-access to `payload-jobs`. A `where` on the field fails with a `QueryError`
+access to `payload-jobs`.
+
+A `where` on the field fails with a `QueryError`
 and a `sort` on it is ignored. A value written to it is ignored too, and a
 job queued inside a database transaction is listed once the transaction has
 committed.
@@ -60,7 +66,9 @@ does not show `jobs`, and the API still returns it.
 `collections.emails` and `collections.templates` take a string to rename the
 collection, or an object to override its config. `access` and `admin` are
 merged with the plugin's values, and every other key replaces the plugin's
-value. Set `fields` or `hooks` on `emails` only with the exported defaults
+value.
+
+Set `fields` or `hooks` on `emails` only with the exported defaults
 spread in, as in `fields: [...Emails.fields, { name: 'orderId', type: 'text' }]`.
 Without the spread the hook that queues the send job is gone, and emails stay
 `pending` with no error anywhere.

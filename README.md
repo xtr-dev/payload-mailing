@@ -52,7 +52,9 @@ await sendEmail(payload, {
 
 ## Live demo
 
-[Kiln](https://kiln.xtr.dev/) is a demo site for a made-up ceramics studio, built on Payload with this plugin and five other xtr-dev plugins. It sends a booking confirmation, a class reminder the day before a workshop, a welcome email, a scheduled monthly newsletter and shop order emails from templates. The site sends no real mail: every email is captured and shown on [/mailbox](https://kiln.xtr.dev/mailbox), where a signed-in member reads the ones addressed to them ([/login](https://kiln.xtr.dev/login) has a demo account picker). [/showcase#mailing](https://kiln.xtr.dev/showcase#mailing) shows the templates, and the plugin is configured in [`src/plugins/mailing.ts`](https://github.com/xtr-dev/payload-showcase/blob/main/src/plugins/mailing.ts).
+[Kiln](https://kiln.xtr.dev/) is a demo site for a made-up ceramics studio, built on Payload with this plugin and five other xtr-dev plugins. It sends a booking confirmation, a class reminder the day before a workshop, a welcome email, a scheduled monthly newsletter and shop order emails from templates.
+
+The site sends no real mail: every email is captured and shown on [/mailbox](https://kiln.xtr.dev/mailbox), where a signed-in member reads the ones addressed to them ([/login](https://kiln.xtr.dev/login) has a demo account picker). [/showcase#mailing](https://kiln.xtr.dev/showcase#mailing) shows the templates, and the plugin is configured in [`src/plugins/mailing.ts`](https://github.com/xtr-dev/payload-showcase/blob/main/src/plugins/mailing.ts).
 
 ## Requirements
 
@@ -125,7 +127,9 @@ export default buildConfig({
 With this config, `sendEmail` stores an email as `pending`, and within a
 minute the cron sends it and marks it `sent` in **Mailing → Emails**. Users
 who pass `isStaff` can read emails and manage templates, and every other
-operation on the two collections stays denied. Before the first run,
+operation on the two collections stays denied.
+
+Before the first run,
 regenerate the import map and types, and create a migration if you use them. The [quick start](https://github.com/xtr-dev/payload-mailing/blob/main/docs/getting-started.md) walks
 through all of it up to a sent email, including what is easy to get wrong in
 this config. Before you deploy, read
