@@ -162,7 +162,8 @@ All xtr-dev plugins are listed on [plugins.xtr.dev](https://plugins.xtr.dev/).
 ## Upgrade notes
 
 [UPGRADING.md](https://github.com/xtr-dev/payload-mailing/blob/main/UPGRADING.md)
-says what to do for each version, with the one schema change (0.5.0). The
+says what to do for each version, including the two schema changes (0.5.0
+and 0.14.0). The
 [changelog](https://github.com/xtr-dev/payload-mailing/blob/main/CHANGELOG.md)
 lists every change. Both files are in the repository, not in the npm package.
 
