@@ -6,7 +6,7 @@ import type { MailingContext, MailingPluginConfig } from './types/index.js'
 
 import { EMAIL_PREVIEW_FIELD_NAME, emailPreviewField } from './collections/emailPreviewField.js'
 import Emails from './collections/Emails.js'
-import { createEmailTemplatesCollection } from './collections/EmailTemplates.js'
+import { createEmailTemplatesCollection, normalizeTemplateSlug } from './collections/EmailTemplates.js'
 import { createTemplateSchemaHook } from './collections/templateSchemaHook.js'
 import { previewTemplateHandler } from './endpoints/previewTemplate.js'
 import { templateSchemaCheckHandler } from './endpoints/templateSchemaCheck.js'
@@ -234,6 +234,16 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
   // import map.
   const enableListComponents = adminPreview !== false
   const templateSchemas = pluginConfig.templates
+  // A schema key is compared with stored slugs, which the slug field
+  // normalises on save. A key in another form would never match a template.
+  for (const slug of Object.keys(templateSchemas ?? {})) {
+    const stored = normalizeTemplateSlug(slug)
+    if (stored !== slug) {
+      throw new Error(
+        `@xtr-dev/payload-mailing: the templates option has "${slug}", which is not a template slug as it is stored. Use "${stored}"`,
+      )
+    }
+  }
   const hasTemplateSchemas = Boolean(templateSchemas && Object.keys(templateSchemas).length > 0)
   const baseTemplatesCollection = createEmailTemplatesCollection(
     pluginConfig.richTextEditor,

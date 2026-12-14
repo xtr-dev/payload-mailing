@@ -10,6 +10,9 @@ import { checkTemplateAgainstSchema } from '../utils/templateUsage.js'
 import { schemaForSlug } from '../utils/variableSchema.js'
 import { canEditTemplates } from './previewTemplate.js'
 
+/** The largest request body, in characters of JSON, that the endpoint checks. */
+const MAX_BODY_LENGTH = 1_000_000
+
 interface CheckRequestBody {
   content?: unknown
   layout?: null | string
@@ -50,6 +53,11 @@ export const templateSchemaCheckHandler: PayloadHandler = async (req: PayloadReq
 
   await addDataAndFileToRequest(req)
   const body = (req.data || {}) as CheckRequestBody
+  // Static analysis is cheap per character but not free; a template body this
+  // large is not something an editor typed.
+  if (JSON.stringify(body).length > MAX_BODY_LENGTH) {
+    return Response.json({ error: 'Template too large to check' }, { status: 413 })
+  }
   const slug = typeof body.slug === 'string' ? normalizeTemplateSlug(body.slug) : undefined
   const schema = schemaForSlug(config.templates, slug)
   if (!schema) {

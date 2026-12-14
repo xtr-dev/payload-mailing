@@ -14,7 +14,7 @@ export const isMissingValue = (value: unknown): boolean =>
  * templates reference it (`{{ user.name }}`). A top-level key that itself
  * contains the dots is checked first, so `{ 'user.name': … }` also satisfies it.
  */
-export const lookupVariable = (variables: TemplateVariables | undefined, name: string): unknown => {
+const lookupVariable = (variables: TemplateVariables | undefined, name: string): unknown => {
   if (!variables) {return undefined}
   if (Object.prototype.hasOwnProperty.call(variables, name)) {
     return variables[name]

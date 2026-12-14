@@ -11,6 +11,13 @@ import { sendEmail } from './sendEmail.js'
 vi.mock('./sendEmail.js', () => ({ sendEmail: vi.fn(() => Promise.resolve({ id: 1 })) }))
 
 const templates = defineTemplates({
+  dotted: {
+    variables: {
+      'address.city': { type: 'string' },
+      'user.first': { type: 'string', required: true },
+      'user.last': { type: 'string' },
+    },
+  },
   'order-shipped': {
     variables: {
       customer: { type: 'object', fields: { name: { type: 'string', required: true } }, required: true },
@@ -78,6 +85,35 @@ describe('createMailer', () => {
         // @ts-expect-error ordrNumber is not in the schema
         template: { slug: 'order-shipped', variables: { customer: { name: 'Ada' }, orderNumber: 'A-1', ordrNumber: 'A-1' } },
       })
+    }
+    expectTypeOf(typeOnly).toBeFunction()
+  })
+
+  test('dotted names are nested objects, the shape the template reads', () => {
+    type Text = ReturnType<typeof perPart<string, string>> | string
+    expectTypeOf<TemplateVariablesOf<(typeof templates)['dotted']['variables']>>().toEqualTypeOf<{
+      address?: { city?: null | Text } | null
+      user: { first: Text; last?: null | Text }
+    }>()
+    const typeOnly = (): void => {
+      void mailer.sendEmail(payload, {
+        data: { to: 'a@example.com' },
+        template: { slug: 'dotted', variables: { user: { first: 'Ada' } } },
+      })
+      void mailer.sendEmail(payload, {
+        data: { to: 'a@example.com' },
+        // @ts-expect-error a flat dotted key is not read by the template
+        template: { slug: 'dotted', variables: { 'user.first': 'Ada' } },
+      })
+    }
+    expectTypeOf(typeOnly).toBeFunction()
+  })
+
+  test('schemas that did not go through defineTemplates are refused with a hint', () => {
+    const plain = { x: { variables: { a: { type: 'string', required: true } } } }
+    const typeOnly = (): void => {
+      // @ts-expect-error the types of `plain` are widened to string
+      createMailer(plain)
     }
     expectTypeOf(typeOnly).toBeFunction()
   })

@@ -12,7 +12,8 @@ import { normalizeTemplateSlug } from './EmailTemplates.js'
 /**
  * Checks a template that is saved against the code schema of its slug. With
  * `templateSchemaWarnings: 'block'` a warning refuses the save with a
- * validation error on the content field, listing every warning. Otherwise
+ * validation error on the field each warning is about (the subject or
+ * the content). Otherwise
  * the warnings are logged and the template is saved; the editor shows them
  * in its variables panel.
  *
@@ -45,7 +46,7 @@ export const createTemplateSchemaHook =
     if (config.templateSchemaWarnings === 'block') {
       throw new ValidationError({
         collection: collection.slug,
-        errors: result.warnings.map((warning) => ({ message: warning.message, path: 'content' })),
+        errors: result.warnings.map((warning) => ({ message: warning.message, path: warning.field ?? 'content' })),
         req,
       })
     }

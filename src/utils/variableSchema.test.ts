@@ -89,9 +89,9 @@ describe('checkTemplateVariables', () => {
       'items[0].quantity must be a number, got string',
       'items[1] must be an object, got string',
       'orderNumber must be a string, got number',
-      'shippedAt must be a date (a Date or a date string), got string "not a date"',
-      'supportEmail must be an email address, got string "Ada <ada@example.com>"',
-      'trackingUrl must be an absolute URL, got string "/relative"',
+      'shippedAt must be a date (a Date or a date string), got string',
+      'supportEmail must be an email address, got string',
+      'trackingUrl must be an absolute http or https URL, got string',
     ])
   })
 
@@ -114,15 +114,47 @@ describe('checkTemplateVariables', () => {
   test('checks both parts of a perPart value', () => {
     expect(checkTemplateVariables(orderShipped, { ...valid, orderNumber: perPart({ html: '<b>A-1</b>', text: 'A-1' }) })).toEqual([])
     expect(checkTemplateVariables(orderShipped, { ...valid, trackingUrl: perPart({ html: 'https://x.example', text: 'nope' }) })).toEqual([
-      'trackingUrl must be an absolute URL, got string "nope"',
+      'trackingUrl must be an absolute http or https URL, got string',
     ])
   })
 
-  test('looks up a dotted schema name as a nested path, like the admin Variables list', () => {
+  test('looks up a dotted schema name as a nested path, the way the template reads it', () => {
     const schema: TemplateSchema = { variables: { 'user.name': { type: 'string', required: true } } }
     expect(checkTemplateVariables(schema, { user: { name: 'Ada' } })).toEqual([])
-    expect(checkTemplateVariables(schema, { 'user.name': 'Ada' })).toEqual([])
     expect(checkTemplateVariables(schema, { user: {} })).toEqual(['user.name is required (string) but missing'])
+  })
+
+  test('refuses a flat dotted key, which the template would render as empty', () => {
+    const required: TemplateSchema = { variables: { 'user.name': { type: 'string', required: true } } }
+    expect(checkTemplateVariables(required, { 'user.name': 'Ada' })).toEqual([
+      'user.name was passed as the key "user.name", which the template does not read. Pass it nested: { user: { name } }',
+    ])
+    const optional: TemplateSchema = { variables: { customer: { type: 'object', fields: { 'address.city': { type: 'string' } } } } }
+    expect(checkTemplateVariables(optional, { customer: { 'address.city': 'Delft' } })).toEqual([
+      'customer.address.city was passed as the key "address.city", which the template does not read. Pass it nested: { address: { city } }',
+    ])
+  })
+
+  test('a url accepts http and https by default, other schemes when listed', () => {
+    const schema: TemplateSchema = { variables: { link: { type: 'url' }, mail: { type: 'url', schemes: ['mailto'] } } }
+    expect(checkTemplateVariables(schema, { link: 'http://x.example', mail: 'mailto:a@example.com' })).toEqual([])
+    expect(checkTemplateVariables(schema, { link: 'mailto:a@example.com', mail: 'https://x.example' })).toEqual([
+      'link must be an absolute http or https URL, got string',
+      'mail must be an absolute mailto URL, got string',
+    ])
+    expect(checkTemplateVariables(schema, { link: 'javascript:alert(1)' })).toEqual([
+      'link must be an absolute http or https URL, got string',
+    ])
+  })
+
+  test('never quotes a value in a message', () => {
+    const messages = checkTemplateVariables(orderShipped, {
+      ...valid,
+      shippedAt: 'secret-date',
+      supportEmail: 'Ada Lovelace <ada@private.example>',
+      trackingUrl: 'secret-url',
+    })
+    expect(messages.join(' ')).not.toMatch(/secret|Lovelace|private/)
   })
 
   test('counts send-time variables as provided and does not check their type', () => {
@@ -131,10 +163,6 @@ describe('checkTemplateVariables', () => {
     expect(checkTemplateVariables(schema, {}, { sendTimeNames: ['token'] })).toEqual([])
   })
 
-  test('shortens long values in messages', () => {
-    const [message] = checkTemplateVariables(orderShipped, { ...valid, trackingUrl: 'x'.repeat(200) })
-    expect(message.length).toBeLessThan(120)
-  })
 })
 
 describe('validateTemplateVariables', () => {

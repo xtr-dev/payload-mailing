@@ -158,3 +158,12 @@ describe('fields of the default emails collection', () => {
     expect(findField(emailFields(), name)).toHaveProperty('validate', expect.any(Function))
   })
 })
+
+describe('templates option slugs', () => {
+  it('refuses a slug that is not stored that way, naming the stored form', async () => {
+    const { mailingPlugin } = await import('./plugin.js')
+    expect(() =>
+      mailingPlugin({ templates: { 'Order Shipped': { variables: {} } } } as never)({ collections: [] } as never),
+    ).toThrow('has "Order Shipped", which is not a template slug as it is stored. Use "order-shipped"')
+  })
+})

@@ -86,7 +86,8 @@ export const usedVariablePaths = async (
   template: TemplateSource,
   config: EngineConfig,
 ): Promise<
-  { error: string; ok: false } | { ok: true; template: UsedPathSegment[][]; withLayout: UsedPathSegment[][] }
+  | { error: string; ok: false }
+  | { ok: true; subject: UsedPathSegment[][]; template: UsedPathSegment[][]; withLayout: UsedPathSegment[][] }
 > => {
   let liquid: Liquid
   try {
@@ -103,10 +104,12 @@ export const usedVariablePaths = async (
     const seen = new Set<string>()
     const used: UsedPathSegment[][] = []
     collect(liquid, sources, used, seen)
+    const subject: UsedPathSegment[][] = []
+    collect(liquid, [template.subject ?? ''], subject, new Set())
     const withLayout = [...used]
     // A layout's `{{ content }}` is the rendered template body, not a variable.
     collect(liquid, layoutSources(template, config), withLayout, new Set(seen), 'content')
-    return { ok: true, template: used, withLayout }
+    return { ok: true, subject, template: used, withLayout }
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error), ok: false }
   }
@@ -136,7 +139,16 @@ export const checkTemplateAgainstSchema = async (
   if (!used.ok) {
     return { error: used.error, status: 'error', warnings: [] }
   }
-  const unknown = findSchemaWarnings(schema, used.template).filter((warning) => warning.kind === 'unknown')
-  const unused = findSchemaWarnings(schema, used.withLayout).filter((warning) => warning.kind === 'unused')
+  const inSubject = new Set(
+    findSchemaWarnings(schema, used.subject)
+      .filter((warning) => warning.kind === 'unknown')
+      .map((warning) => warning.path),
+  )
+  const unknown = findSchemaWarnings(schema, used.template)
+    .filter((warning) => warning.kind === 'unknown')
+    .map((warning) => ({ ...warning, field: inSubject.has(warning.path) ? ('subject' as const) : ('content' as const) }))
+  const unused = findSchemaWarnings(schema, used.withLayout)
+    .filter((warning) => warning.kind === 'unused')
+    .map((warning) => ({ ...warning, field: 'content' as const }))
   return { status: 'checked', warnings: [...unknown, ...unused] }
 }
