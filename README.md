@@ -50,7 +50,11 @@ await sendEmail(payload, {
 
 > **v0.x** — minor versions may contain breaking changes until 1.0. See [UPGRADING.md](https://github.com/xtr-dev/payload-mailing/blob/main/UPGRADING.md).
 
-**Contents:** [Requirements](#requirements) · [Quick start](#quick-start) ·
+## Live demo
+
+[Kiln](https://kiln.xtr.dev/) is a demo site for a made-up ceramics studio, built on Payload with this plugin and five other xtr-dev plugins. It sends a booking confirmation, a class reminder the day before a workshop, a welcome email, a scheduled monthly newsletter and shop order emails from templates. The site sends no real mail: every email is captured and shown on [/mailbox](https://kiln.xtr.dev/mailbox), where a signed-in member reads the ones addressed to them ([/login](https://kiln.xtr.dev/login) has a demo account picker). [/showcase#mailing](https://kiln.xtr.dev/showcase#mailing) shows the templates, and the plugin is configured in [`src/plugins/mailing.ts`](https://github.com/xtr-dev/payload-showcase/blob/main/src/plugins/mailing.ts).
+
+**Contents:** [Live demo](#live-demo) · [Requirements](#requirements) · [Quick start](#quick-start) ·
 [Sending email](#sending-email) · [Templates](#templates) ·
 [Running the queue](#running-the-queue) ·
 [Access and security](#access-and-security) · [Limits](#limits) ·
