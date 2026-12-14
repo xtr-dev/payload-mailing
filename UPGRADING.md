@@ -280,7 +280,7 @@ change if it has hooks on the emails collection, described in
 whose values are not stored. The email is stored with a placeholder, and the
 new plugin option `resolveSendTimeVariables` supplies the values on every
 delivery attempt. See
-[Secrets in an email](https://github.com/xtr-dev/payload-mailing#secrets-in-an-email).
+[Secrets in an email](https://github.com/xtr-dev/payload-mailing/blob/main/docs/sending.md#secrets-in-an-email).
 
 If you kept a secret out of the stored email by rendering your own
 placeholder and replacing it in `beforeSend`, you can move the lookup to
@@ -398,7 +398,7 @@ gone when it rolls back. With `processImmediately` and an open transaction,
 `sendEmail` resolves with the `pending` email, the send runs right after the
 commit, and a failed delivery is logged and retried instead of thrown. Calls
 without `req` behave as before. See
-[Sending from a hook](https://github.com/xtr-dev/payload-mailing/blob/main/README.md#sending-from-a-hook).
+[Sending from a hook](https://github.com/xtr-dev/payload-mailing/blob/main/docs/sending.md#sending-from-a-hook).
 
 The same holds for your own `payload.create` on the emails collection with a
 `req`: the job is now queued in the transaction of that request. If the job
