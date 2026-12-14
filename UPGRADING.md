@@ -11,6 +11,24 @@ applies the change on the next start. MongoDB needs nothing.
 
 ## Unreleased
 
+### Security: templates can no longer read files on the server
+
+Since 0.0.12, the first release with LiquidJS, a template could load a file
+from the server's working directory with `{% render 'file' %}`,
+`{% include 'file' %}` or `{% layout 'file' %}`. Anyone who could edit a
+template could put the content of a file such as `.env` into the preview or
+into a sent email. LiquidJS now has no file access, and the three tags fail
+with `The {% render %} tag is not available in email templates`.
+
+What you see: a template that uses one of these tags renders the tag as
+typed, and the error is logged. With `strictTemplates: true`, `sendEmail`
+throws a `TemplateRenderError` and the preview shows the error.
+
+What to do: upgrade. Templates that used these tags on purpose have to put
+the shared text in a [layout](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#layouts)
+or a variable instead. Check your templates for the three tags if editors
+you do not fully trust can edit them.
+
 ### New: variable schemas per template slug
 
 The new `templates` option describes the variables your code passes for each

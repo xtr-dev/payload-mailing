@@ -377,7 +377,7 @@ Set `templateEngine` to pick the syntax:
 
 | Engine | Syntax | Notes |
 | --- | --- | --- |
-| `'liquidjs'` (default) | `{{ user.name }}`, `{% if %}`, filters | The engine the rest of this page describes. |
+| `'liquidjs'` (default) | `{{ user.name }}`, `{% if %}`, filters | The engine the rest of this page describes. It has no file access: `{% render %}`, `{% include %}` and `{% layout %}` fail. |
 | `'mustache'` | `{{ name }}`, `{{{ name }}}` for markup, sections | No filters, so `\| raw` does not exist here. |
 | `'simple'` | `{{name}}` only | No spaces inside the braces, no dotted names, no logic. An unknown name is left in the text. A value in the HTML body is always escaped. |
 

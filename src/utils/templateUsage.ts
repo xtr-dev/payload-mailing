@@ -3,6 +3,7 @@ import type { Liquid } from 'liquidjs'
 import type { MailingPluginConfig } from '../types/index.js'
 import type { TemplateSchema, TemplateSchemaWarning, UsedPathSegment } from './variableSchema.js'
 
+import { createSandboxedLiquid } from '../services/templateEngines.js'
 import { serializeRichTextToHTML, serializeRichTextToText } from './richTextSerializer.js'
 import { findSchemaWarnings } from './variableSchema.js'
 
@@ -27,9 +28,10 @@ export const schemaChecksApply = (config: EngineConfig): boolean =>
 let liquidPromise: null | Promise<Liquid> = null
 
 // Parsing needs no filters or options: an unknown filter is only an error
-// with `strictFilters`, which this engine leaves off.
+// with `strictFilters`, which this engine leaves off. Like the rendering
+// engines it cannot read files, so the check does not reveal which exist.
 const getLiquid = (): Promise<Liquid> => {
-  liquidPromise ??= import('liquidjs').then(({ Liquid }) => new Liquid())
+  liquidPromise ??= import('liquidjs').then(({ Liquid }) => createSandboxedLiquid(Liquid))
   liquidPromise.catch(() => {
     liquidPromise = null
   })
