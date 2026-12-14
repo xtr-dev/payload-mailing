@@ -98,14 +98,20 @@ that the template editor shows. The types are:
 | `number` | a finite number |
 | `boolean` | `true` or `false` |
 | `date` | a `Date`, or a string that `new Date()` can read |
-| `url` | a string that `new URL()` can read without a base, so an absolute URL with any scheme |
+| `url` | an absolute URL with the scheme `http` or `https`. Set `schemes`, for example `schemes: ['mailto']`, to allow others. |
 | `email` | a plain address such as `ada@example.com`, the same rule as for recipients |
 | `object` | an object. Its `fields` are schemas of their own. |
 | `array` | an array. Each element has to match `items`. |
 
 A name with a dot, such as `'user.name'`, is a path into a nested object,
-as in the **Variables** list. In the template, nested values are written
-`{{ customer.name }}`.
+the same as `user` of type `object` with a field `name`. Pass the value
+nested, `{ user: { name: 'Ada' } }`, because that is what `{{ user.name }}`
+reads in the template. A top-level key `'user.name'` renders as empty, so a
+send that passes one is refused.
+
+The keys of `templates` are template slugs as they are stored: lowercase,
+with dashes. The plugin refuses to start with a key such as
+`'Order Shipped'` and names the form to use, `'order-shipped'`.
 
 ### What a send checks
 
@@ -122,13 +128,19 @@ Template "order-shipped" was given invalid variables: customer.name must be a st
 ```
 
 Its `problems` property holds the same sentences as an array, and
-`templateSlug` holds the slug.
+`templateSlug` holds the slug. The messages name the kind of value that was
+passed, never the value itself, so personal data does not end up in logs or
+job records.
 
 Variables that the schema does not name are allowed and passed to the
 template as usual. An optional object that is not passed is not checked, so
 its required fields only count when the object is there. A
 [send-time variable](#send-time-variables) counts as passed and its type is
 not checked, because its value is only known when the email goes out.
+
+Only `sendEmail`, and the `schedule-email` task that calls it, checks the
+schema. An email written straight to the `emails` collection, through the
+API or the admin panel, is not checked.
 
 ### Typed sends
 
@@ -177,10 +189,11 @@ as `item` in `{% for item in items %}`, and variables the template assigns
 itself are not checked. A required variable that only the template's layout
 uses counts as used.
 
-The warnings do not stop a save. After a save that leaves warnings, a
-message says so. To refuse such a save instead, set
-`templateSchemaWarnings: 'block'`. The save then fails with the warnings as
-errors on the **Content** field, also for a save through the API. A template
+The warnings do not stop a save. After a save, the saved template is
+checked again, and a message lists its warnings if it has any. To refuse
+such a save instead, set `templateSchemaWarnings: 'block'`. The save then
+fails with each warning as an error on the **Subject** or **Content** field
+that uses the variable, also for a save through the API. A template
 that does not parse is not refused by this check.
 
 The checks use the analysis of LiquidJS, the default engine. With

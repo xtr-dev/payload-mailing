@@ -37,6 +37,7 @@ describe('usedVariablePaths', () => {
     )
     expect(result).toEqual({
       ok: true,
+      subject: [['orderNumber']],
       template: [['orderNumber'], ['customer', 'name'], ['trackingUrl']],
       withLayout: [['orderNumber'], ['customer', 'name'], ['trackingUrl']],
     })
@@ -69,7 +70,7 @@ describe('usedVariablePaths', () => {
       { content: contentOf(paragraph(text('{{ a }}'))), layout: 'default', subject: 'x' },
       { defaultLayout: 'branded', layouts: { branded: { html: '{{ content }} {{ siteName }}' } } },
     )
-    expect(result).toEqual({ ok: true, template: [['a']], withLayout: [['a'], ['siteName']] })
+    expect(result).toEqual({ ok: true, subject: [], template: [['a']], withLayout: [['a'], ['siteName']] })
   })
 
   test('reports a template that does not parse', async () => {
@@ -104,8 +105,20 @@ describe('checkTemplateAgainstSchema', () => {
     )
     expect(result).toEqual({
       status: 'checked',
-      warnings: [expect.objectContaining({ kind: 'unknown', path: 'ordrNumber' })],
+      warnings: [expect.objectContaining({ field: 'content', kind: 'unknown', path: 'ordrNumber' })],
     })
+  })
+
+  test('a variable the subject uses is attached to the subject', async () => {
+    const result = await checkTemplateAgainstSchema(
+      { content: contentOf(paragraph(text('{{ siteName }}'))), subject: 'Order {{ ordrNumber }}' },
+      schema,
+      {},
+    )
+    expect(result.warnings).toEqual([
+      expect.objectContaining({ field: 'subject', kind: 'unknown', path: 'ordrNumber' }),
+      expect.objectContaining({ field: 'content', kind: 'unused', path: 'orderNumber' }),
+    ])
   })
 
   test('is skipped for other engines', async () => {

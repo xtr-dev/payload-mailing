@@ -29,15 +29,34 @@ export type TemplateVariableValue<S> = S extends { fields: infer F; type: 'objec
 
 type RequiredKeys<F> = { [K in keyof F]: F[K] extends { required: true } ? K : never }[keyof F]
 
+type PlainKeys<F> = { [K in keyof F & string]: K extends `${string}.${string}` ? never : K }[keyof F & string]
+
+/** The first segments of the dotted names, `user` for `user.first`. */
+type DottedHeads<F> = { [K in keyof F & string]: K extends `${infer H}.${string}` ? H : never }[keyof F & string]
+
+/** The dotted names under one head, without it: `{ first: … }` for head `user`. */
+type UnderHead<F, H extends string> = { [K in keyof F & string as K extends `${H}.${infer T}` ? T : never]: F[K] }
+
+type HasRequired<F> = [RequiredKeys<F>] extends [never] ? false : true
+
 /**
  * The variables object for a schema's `variables` (or an object's `fields`):
- * required names are required properties, the others optional.
+ * required names are required properties, the others optional. A dotted
+ * name such as `user.first` becomes a nested object, `{ user: { first } }`,
+ * because that is what the template reads; the object is required when one
+ * of its names is.
  */
-export type TemplateVariablesOf<F> = Simplify<
-  { [K in Exclude<keyof F, RequiredKeys<F>>]?: null | TemplateVariableValue<F[K]> } & {
-    [K in RequiredKeys<F>]: TemplateVariableValue<F[K]>
+export type TemplateVariablesOf<F> = F extends unknown ? Simplify<
+  {
+    [H in DottedHeads<F> as HasRequired<UnderHead<F, H>> extends true ? H : never]: TemplateVariablesOf<UnderHead<F, H>>
+  } & {
+    [H in DottedHeads<F> as HasRequired<UnderHead<F, H>> extends true ? never : H]?: null | TemplateVariablesOf<
+      UnderHead<F, H>
+    >
+  } & { [K in Exclude<PlainKeys<F>, RequiredKeys<F>>]?: null | TemplateVariableValue<F[K]> } & {
+    [K in Extract<PlainKeys<F>, RequiredKeys<F>>]: TemplateVariableValue<F[K]>
   }
->
+> : never
 
 // Send-time variables get their value when the email goes out, so a send
 // that lists them does not have to pass them.
@@ -94,10 +113,22 @@ export const defineTemplates = <const T extends TemplateSchemas>(templates: T): 
  * })
  * ```
  */
-export const createMailer = <const T extends TemplateSchemas>(templates: T) => ({
-  sendEmail: <K extends keyof T & string, TEmail extends BaseEmailDocument = BaseEmailDocument, S extends string = never>(
+type LooseSchemas = { [slug: string]: { variables: { [name: string]: { type: string } } } }
+
+/**
+ * The message a schema object gets when its `type` values were widened to
+ * `string`, which happens when it was not written inside `defineTemplates`.
+ */
+type DefineTemplatesHint = 'Wrap the schemas in defineTemplates(...) so that their literal types are kept'
+
+export const createMailer = <const T extends LooseSchemas>(templates: T extends TemplateSchemas ? T : DefineTemplatesHint) => ({
+  sendEmail: <
+    K extends keyof T & string,
+    TEmail extends BaseEmailDocument = BaseEmailDocument,
+    S extends string = never,
+  >(
     payload: Payload,
-    options: TypedSendEmailOptions<T, K, TEmail, S>,
+    options: T extends TemplateSchemas ? TypedSendEmailOptions<T, K, TEmail, S> : never,
   ): Promise<TEmail> => sendEmail<TEmail>(payload, options as unknown as SendEmailOptions<TEmail>),
-  templates,
+  templates: templates as T,
 })

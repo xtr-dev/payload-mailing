@@ -124,7 +124,7 @@ describe('templates option (warn mode)', () => {
         'customer.name must be a string, got number',
         'items must be an array, got string',
         'orderNumber is required (string) but missing',
-        'trackingUrl must be an absolute URL, got string "not a url"',
+        'trackingUrl must be an absolute http or https URL, got string',
       ],
       templateSlug: 'order-shipped',
     })
@@ -150,6 +150,17 @@ describe('templates option (warn mode)', () => {
       sendEmail(payload, { data: { to: 'ada@example.com' }, template: { slug: 'welcome', variables: {} } }),
     ).rejects.toThrow('Missing required template variable(s) for template "welcome": firstName')
     expect(await countEmails(payload)).toBe(before + 1)
+  })
+
+  test('a flat dotted key is refused, because the template would render it as empty', async () => {
+    const before = await countEmails(payload)
+    await expect(
+      sendEmail(payload, {
+        data: { to: 'ada@example.com' },
+        template: { slug: 'order-shipped', variables: { 'customer.name': 'Ada', customer: {}, orderNumber: 'A-9' } },
+      }),
+    ).rejects.toMatchObject({ problems: ['customer.name is required (string) but missing'] })
+    expect(await countEmails(payload)).toBe(before)
   })
 
   test('createMailer sends through the same checks', async () => {
@@ -195,11 +206,13 @@ describe('templates option (warn mode)', () => {
         status: 'checked',
         warnings: [
           {
+            field: 'subject',
             kind: 'unknown',
             message: '"ordrNumber" is used in the template, but the code does not provide it. Check for a typo.',
             path: 'ordrNumber',
           },
           {
+            field: 'content',
             kind: 'unused',
             message: '"orderNumber" is required by the code, but the template never uses it.',
             path: 'orderNumber',
@@ -255,7 +268,7 @@ describe('templates option (block mode)', () => {
         errors: [
           {
             message: '"ordrNumber" is used in the template, but the code does not provide it. Check for a typo.',
-            path: 'content',
+            path: 'subject',
           },
           { message: '"orderNumber" is required by the code, but the template never uses it.', path: 'content' },
         ],

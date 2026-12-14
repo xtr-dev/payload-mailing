@@ -1,6 +1,6 @@
 import { isPlainEmailAddress } from './helpers.js'
 import { isPerPartValue } from './perPart.js'
-import { isMissingValue, lookupVariable } from './templateVariables.js'
+import { isMissingValue } from './templateVariables.js'
 
 /** The scalar types a template variable can be declared with. */
 export type TemplateVariableScalarType = 'boolean' | 'date' | 'email' | 'number' | 'string' | 'url'
@@ -20,21 +20,29 @@ interface TemplateVariableSchemaBase {
  *
  * - `string`, `number` (finite), `boolean`
  * - `date`: a `Date`, or a string that `new Date()` can read
- * - `url`: a string that `new URL()` can read without a base, so an absolute URL
+ * - `url`: an absolute URL whose scheme is `http` or `https`, or one of `schemes`
  * - `email`: a plain address such as `ada@example.com`
  * - `object` with `fields`, each a schema of its own
  * - `array` with `items`, the schema every element has to match
  */
 export type TemplateVariableSchema =
+  | ({
+      /**
+       * For `url` only: the schemes a URL may have, with or without the
+       * colon. Default `['http', 'https']`.
+       */
+      schemes?: readonly string[]
+      type: TemplateVariableScalarType
+    } & TemplateVariableSchemaBase)
   | ({ fields: { [name: string]: TemplateVariableSchema }; type: 'object' } & TemplateVariableSchemaBase)
   | ({ items: TemplateVariableSchema; type: 'array' } & TemplateVariableSchemaBase)
-  | ({ type: TemplateVariableScalarType } & TemplateVariableSchemaBase)
 
 /** The variables a send provides for one template slug. */
 export interface TemplateSchema {
   /**
    * Keyed by variable name. A dotted name such as `user.name` is a path into
-   * a nested object, as in the admin panel's Variables list.
+   * a nested object: a send passes `{ user: { name } }`, the shape the
+   * template reads. A top-level key `'user.name'` does not count.
    */
   variables: { [name: string]: TemplateVariableSchema }
 }
@@ -81,38 +89,41 @@ const TYPE_NAMES: Record<TemplateVariableSchema['type'], string> = {
   url: 'an absolute URL',
 }
 
-// Types whose check reads the content of a string, so the message quotes the
-// string that failed it.
-const STRING_FORMATS = new Set<TemplateVariableSchema['type']>(['date', 'email', 'url'])
+const DEFAULT_URL_SCHEMES = ['http', 'https']
 
-const MAX_QUOTED_LENGTH = 40
+const schemesOf = (schema: TemplateVariableSchema): string[] =>
+  ('schemes' in schema && schema.schemes ? [...schema.schemes] : DEFAULT_URL_SCHEMES).map((scheme) =>
+    scheme.toLowerCase().replace(/:$/, ''),
+  )
 
-const describeValue = (value: unknown, quote: boolean): string => {
+const typeName = (schema: TemplateVariableSchema): string =>
+  schema.type === 'url'
+    ? `an absolute ${schemesOf(schema).join(' or ')} URL`
+    : TYPE_NAMES[schema.type]
+
+// Only the kind of a value is described, never the value itself: the error
+// ends up in logs and job records, and a value can be personal data.
+const describeValue = (value: unknown): string => {
   if (value === null) {return 'null'}
   if (Array.isArray(value)) {return 'array'}
   if (value instanceof Date) {return Number.isNaN(value.getTime()) ? 'an invalid Date' : 'Date'}
   if (typeof value === 'number' && Number.isNaN(value)) {return 'NaN'}
-  if (typeof value === 'string' && quote) {
-    const shown = value.length > MAX_QUOTED_LENGTH ? `${value.slice(0, MAX_QUOTED_LENGTH)}…` : value
-    return `string ${JSON.stringify(shown)}`
-  }
   return typeof value
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value) && !(value instanceof Date)
 
-const isAbsoluteUrl = (value: string): boolean => {
+const isUrlWithScheme = (value: string, schemes: string[]): boolean => {
   try {
-    new URL(value)
-    return true
+    return schemes.includes(new URL(value).protocol.slice(0, -1))
   } catch {
     return false
   }
 }
 
-const matchesScalar = (type: TemplateVariableScalarType, value: unknown): boolean => {
-  switch (type) {
+const matchesScalar = (schema: TemplateVariableSchema, value: unknown): boolean => {
+  switch (schema.type as TemplateVariableScalarType) {
     case 'boolean':
       return typeof value === 'boolean'
     case 'date':
@@ -125,7 +136,7 @@ const matchesScalar = (type: TemplateVariableScalarType, value: unknown): boolea
     case 'string':
       return typeof value === 'string'
     case 'url':
-      return typeof value === 'string' && isAbsoluteUrl(value)
+      return typeof value === 'string' && isUrlWithScheme(value, schemesOf(schema))
   }
 }
 
@@ -144,8 +155,7 @@ const checkValue = (schema: TemplateVariableSchema, value: unknown, path: string
     return
   }
 
-  const mismatch = () =>
-    problems.push(`${path} must be ${TYPE_NAMES[schema.type]}, got ${describeValue(value, STRING_FORMATS.has(schema.type))}`)
+  const mismatch = () => problems.push(`${path} must be ${typeName(schema)}, got ${describeValue(value)}`)
 
   if (schema.type === 'object') {
     if (!isPlainObject(value)) {
@@ -164,7 +174,7 @@ const checkValue = (schema: TemplateVariableSchema, value: unknown, path: string
     value.forEach((item, index) => {
       const itemPath = `${path}[${index}]`
       if (isMissingValue(item)) {
-        problems.push(`${itemPath} must be ${TYPE_NAMES[schema.items.type]}, got ${describeValue(item, false)}`)
+        problems.push(`${itemPath} must be ${typeName(schema.items)}, got ${describeValue(item)}`)
         return
       }
       checkValue(schema.items, item, itemPath, problems)
@@ -172,9 +182,33 @@ const checkValue = (schema: TemplateVariableSchema, value: unknown, path: string
     return
   }
 
-  if (!matchesScalar(schema.type, value)) {
+  if (!matchesScalar(schema, value)) {
     mismatch()
   }
+}
+
+/**
+ * Follows a dotted name through nested objects, the way LiquidJS reads
+ * `{{ user.name }}`. A top-level key that contains the dot itself is not
+ * found: the template would render it as empty.
+ */
+const lookupPath = (values: Record<string, unknown> | undefined, name: string): unknown => {
+  let value: unknown = values
+  for (const segment of name.split('.')) {
+    if (value === null || typeof value !== 'object') {return undefined}
+    value = (value as Record<string, unknown>)[segment.trim()]
+  }
+  return value
+}
+
+/** `{ user: { name } }` for `user.name`. */
+const nestedHint = (name: string): string => {
+  const segments = name.split('.').map((segment) => segment.trim())
+  let hint = `{ ${segments[segments.length - 1]} }`
+  for (const segment of segments.slice(0, -1).reverse()) {
+    hint = `{ ${segment}: ${hint} }`
+  }
+  return hint
 }
 
 const checkFields = (
@@ -187,7 +221,13 @@ const checkFields = (
   for (const [name, schema] of sortedEntries(fields)) {
     if (skip.has(name)) {continue}
     const path = `${prefix}${name}`
-    const value = lookupVariable(values, name)
+    const value = lookupPath(values, name)
+    if (isMissingValue(value) && name.includes('.') && values && Object.prototype.hasOwnProperty.call(values, name)) {
+      problems.push(
+        `${path} was passed as the key "${name}", which the template does not read. Pass it nested: ${nestedHint(name)}`,
+      )
+      continue
+    }
     if (isMissingValue(value)) {
       if (schema.required) {
         problems.push(`${path} is required (${schema.type}) but missing`)
@@ -236,6 +276,11 @@ export type UsedPathSegment = number | string
 
 /** A problem the template editor reports for a template with a code schema. */
 export interface TemplateSchemaWarning {
+  /**
+   * The template field the warning is about: `subject` when the subject
+   * uses the unknown variable, `content` otherwise (also for `unused`).
+   */
+  field?: 'content' | 'subject'
   /**
    * `unknown`: the template uses a variable the schema does not provide.
    * `unused`: the schema requires a variable the template never uses.

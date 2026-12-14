@@ -128,20 +128,36 @@ export const TemplateVariableSchema: React.FC<TemplateVariableSchemaProps> = ({ 
 
   const warnings = result && 'warnings' in result ? result.warnings : []
 
-  // Tell the editor once per save when the saved template still has warnings.
-  const warningCount = useRef(0)
-  warningCount.current = warnings.length
+  // Tell the editor once per save when the saved template has warnings. The
+  // saved document is checked itself, because the live check above can lag
+  // behind a quick fix followed by a save.
   const firstSave = useRef(true)
   useEffect(() => {
     if (firstSave.current) {
       firstSave.current = false
       return
     }
-    if (warningCount.current > 0) {
-      toast.warning(
-        `Saved with ${warningCount.current} variable warning${warningCount.current === 1 ? '' : 's'}. See "Variables from code".`,
-      )
+    const saved = savedDocumentData as Record<string, unknown> | undefined
+    if (!saved || !schema || checks !== 'liquidjs') {
+      return
     }
+    fetch(`${apiBase}/mailing/check-template-variables`, {
+      body: JSON.stringify({ slug: saved.slug, content: saved.content, layout: saved.layout, subject: saved.subject }),
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+    })
+      .then((response) => (response.ok ? (response.json() as Promise<CheckResult>) : null))
+      .then((saved) => {
+        const found = saved && 'warnings' in saved ? saved.warnings : []
+        if (found.length > 0) {
+          toast.warning(`Saved with variable warnings: ${found.map((warning) => warning.message).join(' ')}`)
+        }
+      })
+      .catch(() => {
+        // The panel shows the live check; a failed recheck only skips the toast.
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedDocumentData])
 
   if (!schema) {
