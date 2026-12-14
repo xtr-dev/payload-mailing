@@ -147,6 +147,14 @@ Its pages are also in [`docs/`](https://github.com/xtr-dev/payload-mailing/tree/
 - [`ScheduleEmailTask`](https://github.com/xtr-dev/payload-mailing/blob/main/docs/schedule-email-task.md): a Payload task that calls `sendEmail` from a workflow.
 - [Limits](https://github.com/xtr-dev/payload-mailing/blob/main/docs/limits.md) and [Troubleshooting](https://github.com/xtr-dev/payload-mailing/blob/main/docs/troubleshooting.md).
 
+## Works with
+
+- [`@xtr-dev/payload-automation`](https://plugins.xtr.dev/automation/): add [`ScheduleEmailTask`](https://github.com/xtr-dev/payload-mailing/blob/main/docs/schedule-email-task.md) to its steps, and a workflow can send an email as one of its steps.
+- [`@xtr-dev/payload-billing`](https://plugins.xtr.dev/billing/): its invoice PDF can be attached to an email in this plugin's `beforeSend` hook, see [Attach the PDF to an email](https://github.com/xtr-dev/payload-billing/blob/main/docs/invoice-pdf.md#attach-the-pdf-to-an-email).
+- [`@xtr-dev/payload-tx`](https://plugins.xtr.dev/tx/) is installed with this plugin and handles its database transactions.
+
+All xtr-dev plugins are listed on [plugins.xtr.dev](https://plugins.xtr.dev/).
+
 ## Upgrade notes
 
 [UPGRADING.md](https://github.com/xtr-dev/payload-mailing/blob/main/UPGRADING.md)
