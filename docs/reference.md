@@ -37,10 +37,14 @@ An invalid `locale`, `currency` or `timeZone` throws when the config is built.
 delivery attempt. `options` is the message handed to the email adapter
 (`from`, `to`, `cc`, `bcc`, `replyTo`, `subject`, `html`, `text`), with its
 send-time variables already filled in. `email` is the stored document, read
-with `depth: 1`, which still has the placeholders. You return the object to
+with `depth: 1`, which still has the placeholders.
+
+You return the object to
 send, with extra adapter fields such as `attachments` or `headers` if you
 want them. What you return is sent and not stored. It may be async. The
-result must still have `from`, `to`, `subject` and `html` or `text`. If the
+result must still have `from`, `to`, `subject` and `html` or `text`.
+
+If the
 hook throws, the attempt counts as a failed send and is retried like one.
 `req` is the request of the job run that sends the email. It is `undefined`
 when `processEmails`, `processAllEmails` or `retryFailedEmails` sends it.
@@ -50,7 +54,9 @@ object with a value for each name in `names`, the
 [send-time variables](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#send-time-variables)
 the email uses. It runs on every delivery attempt, before `beforeSend`, and
 only for emails that have such variables. It may be async. `email` and `req`
-are the same as for `beforeSend`. A value is a non-empty string, a number or
+are the same as for `beforeSend`.
+
+A value is a non-empty string, a number or
 a boolean. If the function throws, or a value is missing, `null`, `''` or of
 another type, the attempt counts as a failed send and is retried like one.
 
@@ -82,7 +88,9 @@ plugin. The first two do so when you set them without spreading the defaults:
   with a write straight to the database. With drafts, Payload updates a
   document from its latest version, which that write does not change, so the
   next update would undo the claim and a second run could send the email
-  again. The same error is thrown when another plugin adds drafts to the
+  again.
+
+  The same error is thrown when another plugin adds drafts to the
   collection, except on Postgres, where the database refuses the schema
   first (`enum_emails_status`). `versions` without drafts works.
 
@@ -154,7 +162,9 @@ resolves with the `sent` email. It needs no job runner for that first attempt.
 If the email was created but could not be delivered, `sendEmail` throws an
 `ImmediateProcessingError`. The email is not lost: it is back to `pending`
 with a retry job, which does need a job runner. Catch the error where a
-queued email is acceptable. `error.email` is the email document with its
+queued email is acceptable.
+
+`error.email` is the email document with its
 current `status` and `error`. When the failed attempt was the only one
 allowed (`retryAttempts: 1`), that status is `failed` and nothing retries it.
 An email with a future `scheduledAt` is not sent early and does not throw.
@@ -188,7 +198,9 @@ A `process-email` job sends only the attempt it was queued for. Its input
 holds the email's ID and the `attempts` count the email had when the job was
 queued, and the job does nothing when the count has changed since. So when
 `processEmails` makes an attempt while a job for the same email is still
-waiting, that job does not retry the email before `retryDelay` has passed. A
+waiting, that job does not retry the email before `retryDelay` has passed.
+
+A
 `process-email` job that you queue yourself with only `emailId` in its input
 sends the email whenever it is `pending`.
 
@@ -237,6 +249,7 @@ so you do not import them yourself.
 `@xtr-dev/payload-mailing/tasks` exports `ScheduleEmailTask`, a Payload task
 that calls `sendEmail` from a workflow. See
 [docs/schedule-email-task.md](https://github.com/xtr-dev/payload-mailing/blob/main/docs/schedule-email-task.md).
+
 The environment variable `PAYLOAD_MAILING_LOG_LEVEL` (default `info`) sets
 how much the plugin logs, for example `debug` or `error`.
 `PAYLOAD_TX_SILENCE_NO_TRANSACTIONS_WARNING` set to `true` or `1` silences

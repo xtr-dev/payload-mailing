@@ -12,7 +12,9 @@ job is queued for `retryDelay` later (default 5 minutes). After
 
 A job runner covers sending and retries, but not a crash. If the process dies
 in the middle of a send, the email stays `processing` and no job picks it up
-again. `retryFailedEmails`, a function the package exports, releases an
+again.
+
+`retryFailedEmails`, a function the package exports, releases an
 email that has been `processing` for longer than `processingTimeout`
 (default 15 minutes). It counts the interrupted send as a failed attempt and
 queues a retry job. `retryDelay`, `retryAttempts` and `processingTimeout`

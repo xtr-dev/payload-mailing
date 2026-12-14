@@ -92,7 +92,9 @@ In a field list of your own (`collections.emails.fields`):
 
 `jobs` on the emails collection was a stored relationship to `payload-jobs`
 that the plugin never wrote, so it was empty on every email. It is now a
-virtual field. Each time an email is read, the plugin looks up the
+virtual field.
+
+Each time an email is read, the plugin looks up the
 `process-email` jobs whose `input.emailId` is that email and returns their
 ids, newest first. An email that waits for its `scheduledAt` or for a retry
 lists its job. An email that was sent lists none, because Payload deletes a
@@ -125,7 +127,9 @@ What happens to your code:
 What a read costs: one query on `payload-jobs` for each `find`, whatever the
 number of emails on the page, and one for each `findByID`. The document that
 a create or an update returns is read too. A read that leaves the field out
-with `select` runs no query. A lookup reads at most the 500 newest jobs of
+with `select` runs no query.
+
+A lookup reads at most the 500 newest jobs of
 the emails on the page. Until a lookup has found a job since the app started,
 one that finds none runs a second query that reads the 100 newest
 `process-email` jobs, in case the database cannot filter on a job's input.
@@ -295,7 +299,9 @@ After a failed send attempt, the plugin counts the attempt in the update that
 sets the email to `pending` or `failed`. Up to 0.10.1 it counted the attempt
 in an update of its own first, so your hooks on the emails collection ran
 twice: once with `status: 'processing'` in both `doc` and `previousDoc`, and
-once for the status change. That first run is gone. A hook that acted on it,
+once for the status change.
+
+That first run is gone. A hook that acted on it,
 for example on `doc.attempts !== previousDoc.attempts` while the status was
 `processing`, has to act on the change to `pending` or `failed` instead,
 where `doc.attempts` is one higher than `previousDoc.attempts`. A hook that
@@ -394,7 +400,9 @@ adapter's. Nothing changes when `defaultFrom` is set.
 
 `sendEmail` takes a new optional `req`. With it the email and its job are
 written in that request's transaction: both are stored when it commits and
-gone when it rolls back. With `processImmediately` and an open transaction,
+gone when it rolls back.
+
+With `processImmediately` and an open transaction,
 `sendEmail` resolves with the `pending` email, the send runs right after the
 commit, and a failed delivery is logged and retried instead of thrown. Calls
 without `req` behave as before. See
@@ -511,7 +519,9 @@ again. It used to send it on its next run.
 `retryFailedEmails` used to select `failed` emails with attempts left. An
 email only becomes `failed` when its attempts are used up, so the call found
 nothing. It now gives up to 20 `failed` emails one more attempt each, once
-`retryDelay` has passed since their last attempt. Call it by hand after you
+`retryDelay` has passed since their last attempt.
+
+Call it by hand after you
 fixed the cause. On a schedule it resends a permanently failing email on
 every call.
 
@@ -520,7 +530,9 @@ every call.
 An email whose process stopped during a send stayed `processing`. Now
 `processEmails` and `retryFailedEmails` release an email that has been
 `processing` for longer than the new `processingTimeout` option (default 15
-minutes). The interrupted send counts as a failed attempt. Keep the option
+minutes). The interrupted send counts as a failed attempt.
+
+Keep the option
 well above your slowest send, because a send that runs longer can be sent
 twice. Run one of the two calls on a schedule to get the release; a job
 runner alone does not do it.

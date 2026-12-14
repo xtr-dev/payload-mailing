@@ -11,7 +11,9 @@ pnpm add @xtr-dev/payload-mailing @payloadcms/email-nodemailer
 
 **2. Configure** the email adapter, a job runner and the plugin in your
 Payload config. A job runner is whatever executes Payload's queued jobs. Here
-it is `autoRun`, a cron inside the server process. To try this without an
+it is `autoRun`, a cron inside the server process.
+
+To try this without an
 SMTP server, leave `email` out: Payload then logs each email and delivers
 nothing, and the plugin still marks the email as sent.
 
@@ -74,7 +76,9 @@ Four things in this config are easy to get wrong:
 **3. Regenerate the import map and types.** The plugin has five components
 in the admin panel: a preview on the template form, a preview on a stored
 email, the cell that shows the recipients in the emails list, and the cell
-and the field that show the jobs of an email. Each
+and the field that show the jobs of an email.
+
+Each of them
 needs an import map entry, and the types command adds `Email` and `EmailTemplate` to
 your `payload-types.ts`. The dev server regenerates the import map itself, so
 the first command is only needed before a production build.
@@ -123,7 +127,11 @@ export async function POST() {
 **7. Check the result.** Open **Mailing → Emails**. The email is listed as
 `Pending` and changes to `Sent` within a minute. Payload starts the `autoRun`
 cron at the first admin or API request after the server started, so opening
-the admin panel starts it. The recipient gets the subject `Welcome, Ada`, the
+the admin panel starts it.
+
+The recipient gets the subject `Welcome, Ada`, the
 HTML body `<p>Hello Ada, your account is ready.</p>` and the same sentence as
-plain text. Before you deploy, read
+plain text.
+
+Before you deploy, read
 [Recommended production setup](https://github.com/xtr-dev/payload-mailing/blob/main/docs/queue.md#recommended-production-setup).
