@@ -2,6 +2,21 @@
 
 Releases up to v0.6.0, and notes written before the switch to generated changelogs, are in [changelog/HISTORY.md](changelog/HISTORY.md).
 
+## [0.15.0](https://github.com/xtr-dev/payload-mailing/compare/v0.14.1...v0.15.0) - 2026-12-14
+
+### Breaking
+- require Node.js ^22.23.5, ^24.22.3 or >=26.13.1 ([#222](https://github.com/xtr-dev/payload-mailing/issues/222)) ([7225583](https://github.com/xtr-dev/payload-mailing/commit/7225583025a419386e27701eab825f822f5f5ecd))
+
+### Other
+- name the 0.15.0 section in the upgrade guide ([#225](https://github.com/xtr-dev/payload-mailing/issues/225)) ([7ffd4ba](https://github.com/xtr-dev/payload-mailing/commit/7ffd4ba9742d202890f41bcc7546f6088d118323))
+- **deps-dev:** move to cross-env 10 ([#224](https://github.com/xtr-dev/payload-mailing/issues/224)) ([9796697](https://github.com/xtr-dev/payload-mailing/commit/9796697e9f98065f3958f8544b000b471b639c41))
+- **deps-dev:** bump the development group across 1 directory with 4 updates ([#221](https://github.com/xtr-dev/payload-mailing/issues/221)) ([a346fd0](https://github.com/xtr-dev/payload-mailing/commit/a346fd0d1403c4ab8d0dbddb5d69441cf45dc784))
+- **deps-dev:** bump vite-tsconfig-paths from 5.1.4 to 6.1.1 ([#215](https://github.com/xtr-dev/payload-mailing/issues/215)) ([1b76290](https://github.com/xtr-dev/payload-mailing/commit/1b76290d37327aa354352df8591c31c869399d21))
+- **deps-dev:** move to vitest 5 ([#223](https://github.com/xtr-dev/payload-mailing/issues/223)) ([b61a8de](https://github.com/xtr-dev/payload-mailing/commit/b61a8de574b9d9ea0834f0163ad79b27fe955713))
+- **deps:** bump liquidjs from 10.30.1 to 10.31.0 ([#220](https://github.com/xtr-dev/payload-mailing/issues/220)) ([7b4952f](https://github.com/xtr-dev/payload-mailing/commit/7b4952f2bc8ff0e5ed890901ff0e1b6813c10d14))
+- run CI on Node 22 and ignore majors that cannot land yet ([#219](https://github.com/xtr-dev/payload-mailing/issues/219)) ([896e378](https://github.com/xtr-dev/payload-mailing/commit/896e378eb6c4936810ff562ff20a1bce0c01d7a0))
+- **deps:** bump the actions group across 1 directory with 3 updates ([#212](https://github.com/xtr-dev/payload-mailing/issues/212)) ([57a847a](https://github.com/xtr-dev/payload-mailing/commit/57a847a65a0a773eee285cd89f305b01443e3e12))
+
 ## [0.14.1](https://github.com/xtr-dev/payload-mailing/compare/v0.14.0...v0.14.1) - 2026-12-13
 
 ### Fixes

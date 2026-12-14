@@ -3,6 +3,110 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.15.0",
+      "date": "2026-12-14",
+      "commit": "7ffd4ba",
+      "breaking": true,
+      "groups": {
+        "breaking": [
+          {
+            "type": "feat",
+            "scope": null,
+            "description": "require Node.js ^22.23.5, ^24.22.3 or >=26.13.1 (#222)",
+            "commit": "7225583",
+            "hash": "7225583025a419386e27701eab825f822f5f5ecd",
+            "breaking": true,
+            "notes": []
+          }
+        ],
+        "features": [
+          {
+            "type": "feat",
+            "scope": null,
+            "description": "require Node.js ^22.23.5, ^24.22.3 or >=26.13.1 (#222)",
+            "commit": "7225583",
+            "hash": "7225583025a419386e27701eab825f822f5f5ecd",
+            "breaking": true,
+            "notes": []
+          }
+        ],
+        "other": [
+          {
+            "type": "docs",
+            "scope": null,
+            "description": "name the 0.15.0 section in the upgrade guide (#225)",
+            "commit": "7ffd4ba",
+            "hash": "7ffd4ba9742d202890f41bcc7546f6088d118323",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "chore",
+            "scope": "deps-dev",
+            "description": "move to cross-env 10 (#224)",
+            "commit": "9796697",
+            "hash": "9796697e9f98065f3958f8544b000b471b639c41",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "build",
+            "scope": "deps-dev",
+            "description": "bump the development group across 1 directory with 4 updates (#221)",
+            "commit": "a346fd0",
+            "hash": "a346fd0d1403c4ab8d0dbddb5d69441cf45dc784",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "build",
+            "scope": "deps-dev",
+            "description": "bump vite-tsconfig-paths from 5.1.4 to 6.1.1 (#215)",
+            "commit": "1b76290",
+            "hash": "1b76290d37327aa354352df8591c31c869399d21",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "chore",
+            "scope": "deps-dev",
+            "description": "move to vitest 5 (#223)",
+            "commit": "b61a8de",
+            "hash": "b61a8de574b9d9ea0834f0163ad79b27fe955713",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "build",
+            "scope": "deps",
+            "description": "bump liquidjs from 10.30.1 to 10.31.0 (#220)",
+            "commit": "7b4952f",
+            "hash": "7b4952f2bc8ff0e5ed890901ff0e1b6813c10d14",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "ci",
+            "scope": null,
+            "description": "run CI on Node 22 and ignore majors that cannot land yet (#219)",
+            "commit": "896e378",
+            "hash": "896e378eb6c4936810ff562ff20a1bce0c01d7a0",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "build",
+            "scope": "deps",
+            "description": "bump the actions group across 1 directory with 3 updates (#212)",
+            "commit": "57a847a",
+            "hash": "57a847a65a0a773eee285cd89f305b01443e3e12",
+            "breaking": false,
+            "notes": []
+          }
+        ]
+      }
+    },
+    {
       "version": "0.14.1",
       "date": "2026-12-13",
       "commit": "275f458",
@@ -856,52 +960,6 @@
             "description": "cover processEmailItem's claim, retry and send contract (#107)",
             "commit": "7f78c43",
             "hash": "7f78c43c94b1ec05e4aadb98c3369bf2e0997c63",
-            "breaking": false,
-            "notes": []
-          }
-        ]
-      }
-    },
-    {
-      "version": "0.7.1",
-      "date": "2026-11-26",
-      "commit": "da06ab0",
-      "breaking": false,
-      "groups": {
-        "fixes": [
-          {
-            "type": "fix",
-            "scope": null,
-            "description": "fill templateSlug for numeric template IDs (#159)",
-            "commit": "da06ab0",
-            "hash": "da06ab0904f05c801042f11d798237684cd2b557",
-            "breaking": false,
-            "notes": []
-          },
-          {
-            "type": "fix",
-            "scope": null,
-            "description": "resolve dotted names in required template variables (#161)",
-            "commit": "cb45d65",
-            "hash": "cb45d65f0dc9ca81a947968535af018d18204db1",
-            "breaking": false,
-            "notes": []
-          },
-          {
-            "type": "fix",
-            "scope": null,
-            "description": "render template variables in rich-text link URLs (#160)",
-            "commit": "9e0cbbd",
-            "hash": "9e0cbbd210fb33b5270f5e8be3f35253b9fbedc4",
-            "breaking": false,
-            "notes": []
-          },
-          {
-            "type": "fix",
-            "scope": null,
-            "description": "run processImmediately jobs on non-default queues (#158)",
-            "commit": "eae040b",
-            "hash": "eae040bb43ed152daaf0667ff0edebbcb0e77a47",
             "breaking": false,
             "notes": []
           }
