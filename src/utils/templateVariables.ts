@@ -5,6 +5,15 @@ import type { BaseEmailTemplateDocument, TemplateVariables } from '../types/inde
  * `null` and `''` are treated the same as `undefined` so a required variable
  * cannot be satisfied by an empty placeholder. `0` and `false` are valid values.
  */
+/**
+ * The value of an object's own property, or `undefined`. Inherited members
+ * such as `constructor` or `toString` are not variables a send passed.
+ */
+export const ownMember = (value: unknown, key: string): unknown =>
+  value !== null && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, key)
+    ? (value as Record<string, unknown>)[key]
+    : undefined
+
 export const isMissingValue = (value: unknown): boolean =>
   value === undefined || value === null || value === ''
 
@@ -21,8 +30,7 @@ const lookupVariable = (variables: TemplateVariables | undefined, name: string):
   }
   let value: unknown = variables
   for (const segment of name.split('.')) {
-    if (value === null || typeof value !== 'object') {return undefined}
-    value = (value as Record<string, unknown>)[segment.trim()]
+    value = ownMember(value, segment.trim())
   }
   return value
 }

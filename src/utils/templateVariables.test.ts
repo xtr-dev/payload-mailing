@@ -65,3 +65,11 @@ describe('validateRequiredTemplateVariables', () => {
     expect(() => validateRequiredTemplateVariables(tpl, { 'user.name': 'Ada' })).not.toThrow()
   })
 })
+
+describe('inherited object members', () => {
+  test('do not satisfy a required variable', () => {
+    expect(() =>
+      validateRequiredTemplateVariables({ slug: 't', variables: [{ name: 'constructor', required: true }, { name: 'user.toString', required: true }] }, { user: {} }),
+    ).toThrow('Missing required template variable(s) for template "t": constructor, user.toString')
+  })
+})
