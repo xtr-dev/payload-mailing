@@ -21,6 +21,7 @@ import { resolvePartVariables } from '../utils/perPart.js'
 import { refuseScriptLinks, serializeRichTextToHTML, serializeRichTextToText } from '../utils/richTextSerializer.js'
 import { fillSendTimeVariables, findSendTimeVariables, redactSendTimeValues } from '../utils/sendTimeVariables.js'
 import {
+  createSandboxedLiquid,
   CustomRendererAdapter,
   LiquidEngineAdapter,
   MustacheEngineAdapter,
@@ -505,11 +506,13 @@ export class MailingService implements IMailingService {
       // In strict mode an unknown filter is an error too, instead of being
       // silently skipped (liquidjs' default).
       const strictFilters = this.config.strictTemplates === true
-      this.liquid = new LiquidEngine({ strictFilters })
-      this.liquidEscaped = new LiquidEngine({ outputEscape: 'escape', strictFilters })
-
-      this.registerLiquidFilters(this.liquid)
-      this.registerLiquidFilters(this.liquidEscaped)
+      // Neither engine can read files: see createSandboxedLiquid.
+      const liquid = createSandboxedLiquid(LiquidEngine, { strictFilters })
+      const liquidEscaped = createSandboxedLiquid(LiquidEngine, { outputEscape: 'escape', strictFilters })
+      this.registerLiquidFilters(liquid)
+      this.registerLiquidFilters(liquidEscaped)
+      this.liquid = liquid
+      this.liquidEscaped = liquidEscaped
     } catch (error) {
       this.logger.warn('LiquidJS not available. Falling back to simple variable replacement. Install liquidjs or use a different templateEngine.', error)
       // Mark both as failed to avoid retries.

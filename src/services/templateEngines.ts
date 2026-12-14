@@ -1,4 +1,4 @@
-import type { Liquid } from 'liquidjs'
+import type { Liquid, LiquidOptions } from 'liquidjs'
 
 import type { TemplateTagSyntax } from '../utils/richTextSerializer.js'
 
@@ -48,6 +48,38 @@ export interface TemplateEngineAdapter {
    * engine. Defaults to `'none'` (escape everything).
    */
   readonly templateSyntax?: TemplateTagSyntax
+}
+
+/** Liquid tags that load another template by name, which an email template must not do. */
+const FILE_TAGS = ['include', 'layout', 'render'] as const
+
+/**
+ * Creates a LiquidJS engine that cannot read files. A template is written by
+ * an editor in the admin panel, and LiquidJS's default file system is rooted
+ * at the process's working directory, so `{% render 'README.md' %}`,
+ * `{% include %}` or `{% layout %}` would put any file there (`.env`
+ * included) into a preview or a sent email.
+ *
+ * Two layers: the in-memory `templates` map is empty, so LiquidJS never looks
+ * at the file system, and the three tags are replaced by tags that fail to
+ * parse with a message that names the tag and nothing about files.
+ */
+export const createSandboxedLiquid = (
+  LiquidClass: new (options?: LiquidOptions) => Liquid,
+  options: LiquidOptions = {},
+): Liquid => {
+  const engine = new LiquidClass({ ...options, templates: {} })
+  for (const name of FILE_TAGS) {
+    engine.registerTag(name, {
+      parse() {
+        throw new Error(`The {% ${name} %} tag is not available in email templates`)
+      },
+      render() {
+        return ''
+      },
+    })
+  }
+  return engine
 }
 
 export type RenderErrorLogger = (message: string, error: unknown) => void
