@@ -165,6 +165,21 @@ describe('checkTemplateVariables', () => {
 
 })
 
+describe('inherited object members', () => {
+  test('are not values: an omitted optional variable named like one passes, a required one is missing', () => {
+    // Built from entries: TypeScript reads a `constructor` key in an object
+    // literal as Object's own constructor.
+    const schema: TemplateSchema = {
+      variables: Object.fromEntries([
+        ['constructor', { type: 'string' }],
+        ['meta.toString', { type: 'string' }],
+        ['valueOf', { type: 'string', required: true }],
+      ]) as TemplateSchema['variables'],
+    }
+    expect(checkTemplateVariables(schema, { meta: {} })).toEqual(['valueOf is required (string) but missing'])
+  })
+})
+
 describe('validateTemplateVariables', () => {
   test('throws a TemplateVariablesError naming the template and every problem', () => {
     let thrown: unknown

@@ -1,6 +1,6 @@
 import { isPlainEmailAddress } from './helpers.js'
 import { isPerPartValue } from './perPart.js'
-import { isMissingValue } from './templateVariables.js'
+import { isMissingValue, ownMember } from './templateVariables.js'
 
 /** The scalar types a template variable can be declared with. */
 export type TemplateVariableScalarType = 'boolean' | 'date' | 'email' | 'number' | 'string' | 'url'
@@ -195,8 +195,7 @@ const checkValue = (schema: TemplateVariableSchema, value: unknown, path: string
 const lookupPath = (values: Record<string, unknown> | undefined, name: string): unknown => {
   let value: unknown = values
   for (const segment of name.split('.')) {
-    if (value === null || typeof value !== 'object') {return undefined}
-    value = (value as Record<string, unknown>)[segment.trim()]
+    value = ownMember(value, segment.trim())
   }
   return value
 }
