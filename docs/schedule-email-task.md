@@ -36,7 +36,7 @@ await payload.jobs.queue({
 | `subject`, `html`, `text` | Send your own content. Used when `templateSlug` is empty. |
 | `cc`, `bcc`, `from`, `fromName`, `replyTo` | As in `sendEmail`'s `data`. |
 | `scheduledAt` | ISO date string. Earliest send time. |
-| `priority` | `'critical'` (stored as `1`), `'high'` (`3`), `'normal'` (`5`, the default) or `'low'` (`7`). See [priority](https://github.com/xtr-dev/payload-mailing#throughput-and-priority) for what the number does. |
+| `priority` | `'critical'` (stored as `1`), `'high'` (`3`), `'normal'` (`5`, the default) or `'low'` (`7`). See [priority](https://github.com/xtr-dev/payload-mailing/blob/main/docs/queue.md#throughput-and-priority) for what the number does. |
 | `processImmediately` | Send within the task instead of queueing a `process-email` job. |
 
 ## Output and errors

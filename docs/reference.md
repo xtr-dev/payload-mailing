@@ -1,7 +1,6 @@
 # Reference
 
-Options and exports of `@xtr-dev/payload-mailing`. Links without a file name
-point into the [README](https://github.com/xtr-dev/payload-mailing#readme).
+Options and exports of `@xtr-dev/payload-mailing`.
 
 ## Plugin options
 
@@ -25,7 +24,7 @@ is sent from the email adapter's default sender.
 | `locale` | `string` (BCP 47) | the runtime's locale | Used by `formatDate` and `formatCurrency`. Without it, `formatCurrency` and the `"long"` date format use `en-US`. |
 | `currency` | `string` (ISO 4217) | `'USD'` | Used by `formatCurrency`. |
 | `timeZone` | `string` (IANA) | server time zone | Used by `formatDate`. |
-| `adminPreview` | `boolean \| { templates?: boolean; emails?: boolean }` | `true` | `templates` adds the **Sample Variables** field and the live preview to the template form. `emails` adds the [preview of a stored email](https://github.com/xtr-dev/payload-mailing#preview-of-a-stored-email). `false` removes both, and the plugin's other admin components with them, so that the plugin needs no import map entry: the emails list then prints `to`, `cc` and `bcc` as JSON arrays, and the admin panel does not show the [`jobs`](https://github.com/xtr-dev/payload-mailing/blob/main/docs/collections.md#emails) of an email. |
+| `adminPreview` | `boolean \| { templates?: boolean; emails?: boolean }` | `true` | `templates` adds the **Sample Variables** field and the live preview to the template form. `emails` adds the [preview of a stored email](https://github.com/xtr-dev/payload-mailing/blob/main/docs/collections.md#preview-of-a-stored-email). `false` removes both, and the plugin's other admin components with them, so that the plugin needs no import map entry: the emails list then prints `to`, `cc` and `bcc` as JSON arrays, and the admin panel does not show the [`jobs`](https://github.com/xtr-dev/payload-mailing/blob/main/docs/collections.md#emails) of an email. |
 | `beforeSend` | `(options, email, { payload, req }) => options` | none | Change the outgoing message. See below. |
 | `resolveSendTimeVariables` | `({ email, names, payload, req }) => values` | none | Values for variables that are not stored. See below. |
 | `resolveInternalLink` | `(fields) => string \| null \| undefined` | none | URL for a rich-text link to another document. See below. |
@@ -94,7 +93,7 @@ import { Emails, mailingPlugin } from '@xtr-dev/payload-mailing'
 import type { CollectionAfterChangeHook } from 'payload'
 
 // Runs after every write to an email and reports one that just failed for
-// good. It should not throw: see the README section linked below.
+// good. It should not throw: see the section linked below.
 const reportFailure: CollectionAfterChangeHook = ({ doc, previousDoc, req }) => {
   if (doc.status === 'failed' && previousDoc?.status !== 'failed') {
     req.payload.logger.error(`Email ${doc.id} to ${doc.to.join(', ')} failed: ${doc.error}`)
@@ -116,7 +115,7 @@ mailingPlugin({
 ```
 
 When your hook runs, and when it does not, is under
-[Collection overrides and status hooks](https://github.com/xtr-dev/payload-mailing#collection-overrides-and-status-hooks).
+[Collection overrides and status hooks](https://github.com/xtr-dev/payload-mailing/blob/main/docs/collections.md#collection-overrides-and-status-hooks).
 
 **To rename a collection and override it at once**, give the object a `slug`.
 The plugin registers the collection under that slug and uses it for every
@@ -138,7 +137,7 @@ collection the email is created in. Leave it out unless you keep a second
 collection with the plugin's `Emails.fields` and `Emails.hooks`.
 
 `data.priority` (`number`, default `5`, `1` is the most urgent) is described
-under [Throughput and priority](https://github.com/xtr-dev/payload-mailing#throughput-and-priority).
+under [Throughput and priority](https://github.com/xtr-dev/payload-mailing/blob/main/docs/queue.md#throughput-and-priority).
 
 When `sendEmail` is given a `req` that is in a transaction and the job cannot
 be queued, the write of the email fails, because the database has given up
@@ -205,7 +204,7 @@ From `@xtr-dev/payload-mailing`:
 | Export | Returns | Description |
 | --- | --- | --- |
 | `mailingPlugin(options)` | Payload plugin | The plugin. |
-| `sendEmail(payload, options)` | `Promise<Email>` | See [Sending email](https://github.com/xtr-dev/payload-mailing#sending-email). |
+| `sendEmail(payload, options)` | `Promise<Email>` | See [Sending email](https://github.com/xtr-dev/payload-mailing/blob/main/docs/sending.md). |
 | `renderTemplate(payload, slug, variables)` | `Promise<{ html, text, subject }>` | Renders a stored template without sending, layout included. Throws when the slug does not exist. Does not check required variables. |
 | `processEmails(payload)` | `Promise<void>` | Releases emails stuck in `processing`, then sends up to 50 due `pending` emails. |
 | `processAllEmails(payload)` | `Promise<void>` | `processEmails`, then one more attempt for `failed` emails that are below `retryAttempts`. It never retries an email that used all its attempts. For apps without a job runner. |
@@ -217,10 +216,10 @@ From `@xtr-dev/payload-mailing`:
 | `ImmediateProcessingError` | class | Thrown by `processImmediately` sends. Has `email` and `jobId`. |
 | `TemplateRenderError` | class | Thrown on template errors with `strictTemplates: true`. The engine's error is its `cause`. |
 | `Emails`, `EmailTemplates` | collection configs | The plugin's default collections, for spreading into overrides. |
-| `emailPreviewField(options?)` | `ui` field | The [preview of a stored email](https://github.com/xtr-dev/payload-mailing#preview-of-a-stored-email) for a collection of your own. Options: `htmlField` (default `html`), `textField` (default `text`) and `name` (default `htmlPreview`). |
+| `emailPreviewField(options?)` | `ui` field | The [preview of a stored email](https://github.com/xtr-dev/payload-mailing/blob/main/docs/collections.md#preview-of-a-stored-email) for a collection of your own. Options: `htmlField` (default `html`), `textField` (default `text`) and `name` (default `htmlPreview`). |
 
 Which queue function to call is under
-[Which function to call](https://github.com/xtr-dev/payload-mailing#which-function-to-call). The package also exports
+[Which function to call](https://github.com/xtr-dev/payload-mailing/blob/main/docs/queue.md#which-function-to-call). The package also exports
 its TypeScript types (`MailingPluginConfig`, `SendEmailOptions`,
 `BaseEmailDocument`, `BaseEmailTemplateDocument`, `BeforeSendHook`,
 `SendTimeVariablesResolver`) and lower-level helpers such
