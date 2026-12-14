@@ -170,7 +170,14 @@ export const renderTemplate = (payload: Payload, templateSlug: string, variables
 export const renderTemplateWithId = async (
   payload: Payload,
   templateSlug: string,
-  variables: TemplateVariables
+  variables: TemplateVariables,
+  options: {
+    /**
+     * Whether to check the Variables the template document declares. Off for
+     * a slug with a code schema, which sendEmail has checked instead.
+     */
+    checkDeclaredVariables?: boolean
+  } = {},
 ): Promise<{ html: string; subject: string; templateId: PayloadID; text: string }> => {
   const mailing = getMailing(payload)
   const templatesCollection = mailing.collections.templates || 'email-templates'
@@ -203,7 +210,9 @@ export const renderTemplateWithId = async (
   // Reject the send before anything is queued when the template declares
   // required variables the caller did not supply, rather than dispatching an
   // email with the variables left as empty placeholders.
-  validateRequiredTemplateVariables(templateDoc, variables)
+  if (options.checkDeclaredVariables !== false) {
+    validateRequiredTemplateVariables(templateDoc, variables)
+  }
 
   // Render using the document directly to avoid duplicate lookup
   const rendered = await mailing.service.renderTemplateDocument(templateDoc, variables)

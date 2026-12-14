@@ -1,4 +1,4 @@
-import type {CollectionConfig, Config, Field} from 'payload'
+import type {CollectionConfig, Config, Field, Payload} from 'payload'
 
 import { warnIfNoTransactions } from '@xtr-dev/payload-tx'
 
@@ -7,12 +7,46 @@ import type { MailingContext, MailingPluginConfig } from './types/index.js'
 import { EMAIL_PREVIEW_FIELD_NAME, emailPreviewField } from './collections/emailPreviewField.js'
 import Emails from './collections/Emails.js'
 import { createEmailTemplatesCollection } from './collections/EmailTemplates.js'
+import { createTemplateSchemaHook } from './collections/templateSchemaHook.js'
 import { previewTemplateHandler } from './endpoints/previewTemplate.js'
+import { templateSchemaCheckHandler } from './endpoints/templateSchemaCheck.js'
 import { mailingJobs } from './jobs/index.js'
 import { MailingService } from './services/MailingService.js'
 import { validateFormattingOptions } from './utils/formatOptions.js'
 import { resolveCollectionSlug } from './utils/helpers.js'
 import { createContextLogger } from './utils/logger.js'
+import { schemaChecksApply } from './utils/templateUsage.js'
+
+/**
+ * Logs the slugs of the `templates` option that no template document has yet.
+ * Templates are content that editors create, so a missing one is not an
+ * error at startup; a send to it fails with "Template not found" as before.
+ */
+const logSchemasWithoutTemplate = async (payload: Payload, templatesSlug: string, slugs: string[]): Promise<void> => {
+  if (slugs.length === 0) {
+    return
+  }
+  const logger = createContextLogger(payload, 'INIT')
+  try {
+    const { docs } = await payload.find({
+      collection: templatesSlug,
+      depth: 0,
+      limit: slugs.length,
+      overrideAccess: true,
+      pagination: false,
+      where: { slug: { in: slugs } },
+    })
+    const found = new Set(docs.map((doc) => (doc as { slug?: unknown }).slug))
+    const missing = slugs.filter((slug) => !found.has(slug))
+    if (missing.length > 0) {
+      logger.warn(
+        `The templates option has variables for ${missing.map((slug) => `"${slug}"`).join(', ')}, but no template with that slug exists yet.`,
+      )
+    }
+  } catch (error) {
+    logger.debug(`Could not look for the templates of the templates option: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
 
 /**
  * Throws when the emails collection has drafts (`versions.drafts`), which the
@@ -199,10 +233,23 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
   // them out: turning off one of the two previews says nothing about the
   // import map.
   const enableListComponents = adminPreview !== false
+  const templateSchemas = pluginConfig.templates
+  const hasTemplateSchemas = Boolean(templateSchemas && Object.keys(templateSchemas).length > 0)
   const baseTemplatesCollection = createEmailTemplatesCollection(
     pluginConfig.richTextEditor,
     layoutNames,
     enablePreview,
+    hasTemplateSchemas && templateSchemas
+      ? {
+          checks: schemaChecksApply(pluginConfig) ? 'liquidjs' : 'skipped',
+          engine: pluginConfig.templateRenderer ? 'a custom templateRenderer' : (pluginConfig.templateEngine ?? 'liquidjs'),
+          mode: pluginConfig.templateSchemaWarnings === 'block' ? 'block' : 'warn',
+          schemas: templateSchemas,
+          // The panel is a client component from the import map, like the
+          // previews, so `adminPreview: false` leaves it out too.
+          showPanel: adminPreview !== false,
+        }
+      : undefined,
   )
 
   const templatesCollection = {
@@ -219,6 +266,13 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
       ...baseTemplatesCollection.access,
       ...templatesOverrides.access,
     },
+    // The schema check runs next to the host's own hooks.
+    hooks: hasTemplateSchemas
+      ? {
+          ...templatesOverrides.hooks,
+          beforeChange: [...(templatesOverrides.hooks?.beforeChange ?? []), createTemplateSchemaHook(pluginConfig)],
+        }
+      : templatesOverrides.hooks,
   } satisfies CollectionConfig
 
   // Handle emails collection configuration
@@ -290,6 +344,9 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
         method: 'post',
         path: '/mailing/preview-template',
       },
+      ...(hasTemplateSchemas
+        ? [{ handler: templateSchemaCheckHandler, method: 'post' as const, path: '/mailing/check-template-variables' }]
+        : []),
     ],
     jobs: {
       ...(config.jobs || {}),
@@ -333,6 +390,8 @@ export const mailingPlugin = (pluginConfig: MailingPluginConfig) => (config: Con
       // without a replica set), so the host is told once at startup. The check
       // is only advice: when it cannot be made, the plugin starts as it would
       // have without it.
+      await logSchemasWithoutTemplate(payload, templatesSlug, Object.keys(templateSchemas ?? {}))
+
       try {
         await warnIfNoTransactions(payload, { plugin: '@xtr-dev/payload-mailing' })
       } catch (error) {

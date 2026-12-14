@@ -19,6 +19,8 @@ is sent from the email adapter's default sender.
 | `strictTemplates` | `boolean` | `false` | Reject a send whose template does not render, instead of sending it with the broken tags visible. `false` is the default to stay compatible with earlier releases. Use `true` in a new project. |
 | `templateEngine` | `'liquidjs' \| 'mustache' \| 'simple'` | `'liquidjs'` | See [template engines](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#template-engines). |
 | `templateRenderer` | `(template, variables) => string \| Promise<string>` | none | Custom renderer. Replaces `templateEngine`. |
+| `templates` | `{ [slug]: { variables } }` | none | The variables your code passes for each template slug. Sends are checked against them, and the template editor warns about mismatches. See [Variables from code](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#variables-from-code). |
+| `templateSchemaWarnings` | `'warn' \| 'block'` | `'warn'` | What a save does when the template does not match its schema from `templates`. `'block'` refuses the save. |
 | `layouts` | `{ [name]: { html: string; text?: string } }` | none | Wrappers around the template body. See [layouts](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#layouts). |
 | `defaultLayout` | `string` | none | Layout for templates set to **Use default**. |
 | `locale` | `string` (BCP 47) | the runtime's locale | Used by `formatDate` and `formatCurrency`. Without it, `formatCurrency` and the `"long"` date format use `en-US`. |
@@ -217,7 +219,7 @@ From `@xtr-dev/payload-mailing`:
 | --- | --- | --- |
 | `mailingPlugin(options)` | Payload plugin | The plugin. |
 | `sendEmail(payload, options)` | `Promise<Email>` | See [Sending email](https://github.com/xtr-dev/payload-mailing/blob/main/docs/sending.md). |
-| `renderTemplate(payload, slug, variables)` | `Promise<{ html, text, subject }>` | Renders a stored template without sending, layout included. Throws when the slug does not exist. Does not check required variables. |
+| `renderTemplate(payload, slug, variables)` | `Promise<{ html, text, subject }>` | Renders a stored template without sending, layout included. Throws when the slug does not exist. Does not check required variables or the schema from `templates`. |
 | `processEmails(payload)` | `Promise<void>` | Releases emails stuck in `processing`, then sends up to 50 due `pending` emails. |
 | `processAllEmails(payload)` | `Promise<void>` | `processEmails`, then one more attempt for `failed` emails that are below `retryAttempts`. It never retries an email that used all its attempts. For apps without a job runner. |
 | `retryFailedEmails(payload, options?)` | `Promise<void>` | Releases stuck emails, queues a job for up to 50 due `pending` emails that have none, then gives up to 20 `failed` emails one more attempt. `{ onlyWithAttemptsLeft: true }` skips emails that used all their attempts. |
@@ -226,6 +228,10 @@ From `@xtr-dev/payload-mailing`:
 | `escapeHtml(value)` | `string` | Escapes `& < > " '`. For HTML you build yourself: a `\| raw` variable or a send without a template. |
 | `safeUrl(url)` | `string` | Returns the HTML-escaped URL when it is `http:`, `https:`, `mailto:` or relative, and `#` otherwise. For an `href` in HTML you build yourself, not for a template variable. |
 | `ImmediateProcessingError` | class | Thrown by `processImmediately` sends. Has `email` and `jobId`. |
+| `defineTemplates(schemas)` | the same object | Keeps the literal types of the `templates` option for `createMailer`. |
+| `createMailer(schemas)` | `{ sendEmail, templates }` | A `sendEmail` whose slug and variables TypeScript checks against the schemas. See [Typed sends](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#typed-sends). |
+| `TemplateVariablesError` | class | Thrown by `sendEmail` when the variables do not match the schema of the slug. Has `templateSlug` and `problems`. |
+| `checkTemplateVariables(schema, variables)` | `string[]` | The problems `sendEmail` would report for these variables, without sending. |
 | `TemplateRenderError` | class | Thrown on template errors with `strictTemplates: true`. The engine's error is its `cause`. |
 | `Emails`, `EmailTemplates` | collection configs | The plugin's default collections, for spreading into overrides. |
 | `emailPreviewField(options?)` | `ui` field | The [preview of a stored email](https://github.com/xtr-dev/payload-mailing/blob/main/docs/collections.md#preview-of-a-stored-email) for a collection of your own. Options: `htmlField` (default `html`), `textField` (default `text`) and `name` (default `htmlPreview`). |
@@ -234,14 +240,17 @@ Which queue function to call is under
 [Which function to call](https://github.com/xtr-dev/payload-mailing/blob/main/docs/queue.md#which-function-to-call). The package also exports
 its TypeScript types (`MailingPluginConfig`, `SendEmailOptions`,
 `BaseEmailDocument`, `BaseEmailTemplateDocument`, `BeforeSendHook`,
-`SendTimeVariablesResolver`) and lower-level helpers such
+`SendTimeVariablesResolver`, `TemplateSchemas`, `TemplateVariableSchema`,
+`TemplateVariablesOf`) and lower-level helpers such
 as `MailingService` and `processEmailById`. The helpers are undocumented and
 may change in any release.
 
-`@xtr-dev/payload-mailing/client` exports the five admin components:
+`@xtr-dev/payload-mailing/client` exports the six admin components:
 `TemplatePreview`, `EmailPreview`, `AddressListCell`, the list cell that
-shows `to`, `cc` and `bcc` as addresses, and `EmailJobsCell` and
-`EmailJobsField`, the list cell and the form field of an email's `jobs`.
+shows `to`, `cc` and `bcc` as addresses, `EmailJobsCell` and
+`EmailJobsField`, the list cell and the form field of an email's `jobs`, and
+`TemplateVariableSchema`, the **Variables from code** panel of the template
+form.
 The plugin refers to them by their
 import map paths, such as `@xtr-dev/payload-mailing/client#TemplatePreview`,
 so you do not import them yourself.

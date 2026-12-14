@@ -10,6 +10,15 @@ export { createEmailTemplatesCollection, default as EmailTemplates } from './col
 export { mailingJobs } from './jobs/index.js'
 
 export type { ProcessEmailJobInput } from './jobs/processEmailJob.js'
+// Typed sends for templates with a code schema (the `templates` option)
+export {
+  createMailer,
+  defineTemplates,
+  type TemplateVariablesOf,
+  type TemplateVariableValue,
+  type TypedSendEmailOptions,
+} from './mailer.js'
+
 // Main plugin export
 export { mailingPlugin } from './plugin.js'
 
@@ -50,4 +59,15 @@ export type {
 
 // HTML helpers used by the rich-text serializer, for hosts building direct HTML
 export { escapeHtml, safeUrl } from './utils/richTextSerializer.js'
+
+// Variable schemas per template slug
+export {
+  checkTemplateVariables,
+  type TemplateSchema,
+  type TemplateSchemas,
+  type TemplateSchemaWarning,
+  type TemplateVariableScalarType,
+  type TemplateVariableSchema,
+  TemplateVariablesError,
+} from './utils/variableSchema.js'
 

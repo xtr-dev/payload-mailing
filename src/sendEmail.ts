@@ -9,6 +9,7 @@ import { getMailing, parseAndValidateEmails, renderTemplateWithId, sanitizeFromN
 import { ensureEmailJob } from './utils/jobScheduler.js'
 import { createContextLogger } from './utils/logger.js'
 import { findSendTimeVariables, isSendTimeVariableName, sendTimePlaceholder } from './utils/sendTimeVariables.js'
+import { schemaForSlug, validateTemplateVariables } from './utils/variableSchema.js'
 
 // The shape sendEmail's `data` option actually accepts: recipient/sender fields as
 // the caller writes them (a single address or a comma-separated/array list), not the
@@ -152,6 +153,18 @@ export const sendEmail = async <TEmail extends BaseEmailDocument = BaseEmailDocu
           'sendEmail was given template.sendTimeVariables, but the mailing plugin has no resolveSendTimeVariables option to get their values from when the email is sent',
         )
       }
+    }
+
+    // A slug with a code schema (the plugin's `templates` option) is checked
+    // against it before the template is even looked up, so a send with
+    // missing or mistyped data never creates an email. The schema replaces the
+    // template's own declared Variables for that slug.
+    const schema = schemaForSlug(mailingConfig.config?.templates, options.template.slug)
+    if (schema) {
+      validateTemplateVariables(options.template.slug, schema, variables, { sendTimeNames })
+    }
+
+    if (sendTimeNames.length > 0) {
       variables = { ...variables }
       for (const name of sendTimeNames) {
         variables[name] = sendTimePlaceholder(payload.secret, name)
@@ -162,7 +175,8 @@ export const sendEmail = async <TEmail extends BaseEmailDocument = BaseEmailDocu
     const { html, subject, templateId, text } = await renderTemplateWithId(
       payload,
       options.template.slug,
-      variables
+      variables,
+      { checkDeclaredVariables: !schema },
     )
 
     if (sendTimeNames.length > 0) {

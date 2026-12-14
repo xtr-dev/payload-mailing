@@ -5,7 +5,7 @@ import type { BaseEmailTemplateDocument, TemplateVariables } from '../types/inde
  * `null` and `''` are treated the same as `undefined` so a required variable
  * cannot be satisfied by an empty placeholder. `0` and `false` are valid values.
  */
-const isMissing = (value: unknown): boolean =>
+export const isMissingValue = (value: unknown): boolean =>
   value === undefined || value === null || value === ''
 
 /**
@@ -14,7 +14,7 @@ const isMissing = (value: unknown): boolean =>
  * templates reference it (`{{ user.name }}`). A top-level key that itself
  * contains the dots is checked first, so `{ 'user.name': … }` also satisfies it.
  */
-const lookupVariable = (variables: TemplateVariables | undefined, name: string): unknown => {
+export const lookupVariable = (variables: TemplateVariables | undefined, name: string): unknown => {
   if (!variables) {return undefined}
   if (Object.prototype.hasOwnProperty.call(variables, name)) {
     return variables[name]
@@ -44,7 +44,7 @@ export const validateRequiredTemplateVariables = (
   }
 
   const missing = declared
-    .filter((definition) => definition?.required && definition.name && isMissing(lookupVariable(variables, definition.name.trim())))
+    .filter((definition) => definition?.required && definition.name && isMissingValue(lookupVariable(variables, definition.name.trim())))
     .map((definition) => definition.name)
 
   if (missing.length > 0) {

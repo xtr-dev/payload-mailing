@@ -23,6 +23,8 @@ you already configured for Payload and adds:
 
 - an `email-templates` collection with a rich-text editor, variables such as
   `{{ firstName }}` ([LiquidJS](https://liquidjs.com/) syntax) and a live preview;
+- variable schemas per template slug in code: a send with missing or mistyped
+  variables is refused, and the template editor warns about typos;
 - an `emails` collection that records every email with its status and last
   error, and shows its stored HTML body as a mail client would;
 - background sending through Payload's job queue, with retries after a failed send;

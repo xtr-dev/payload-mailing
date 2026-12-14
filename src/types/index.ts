@@ -1,6 +1,7 @@
 import type { CollectionConfig, Payload, PayloadRequest, RichTextField, SendEmailOptions } from 'payload'
 
 import type { InternalLinkResolver } from '../utils/richTextSerializer.js'
+import type { TemplateSchemas } from '../utils/variableSchema.js'
 
 // Payload ID type (string or number)
 export type PayloadID = number | string
@@ -256,6 +257,28 @@ export interface MailingPluginConfig {
   strictTemplates?: boolean
   templateEngine?: TemplateEngine
   templateRenderer?: TemplateRendererHook
+  /**
+   * Variable schemas per template slug: what your code provides when it sends
+   * that template. `sendEmail` refuses a send whose variables are missing a
+   * required value or have the wrong type, before an email is created.
+   * Variables the schema does not name are allowed.
+   *
+   * The template editor lists the schema's variables and, with the default
+   * LiquidJS engine, warns about variables the template uses that the schema
+   * does not provide and about required ones the template never uses. For a
+   * slug listed here, the schema replaces the Variables declared on the
+   * template document, which the editor then shows read-only.
+   *
+   * Wrap the object in `defineTemplates` and use `createMailer` to have
+   * TypeScript check slugs and variables as well.
+   */
+  templates?: TemplateSchemas
+  /**
+   * What the template editor does with the warnings of a template that has a
+   * code schema (see `templates`). `'warn'` (default) shows them and saves.
+   * `'block'` refuses the save until they are fixed.
+   */
+  templateSchemaWarnings?: 'block' | 'warn'
   /**
    * IANA time zone (e.g. `'Europe/Amsterdam'`) for the `formatDate` Liquid
    * filter. When unset, dates are shown in the server's time zone.
