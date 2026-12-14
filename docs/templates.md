@@ -10,6 +10,7 @@ This page covers how `@xtr-dev/payload-mailing` renders a template.
 
 - [What the editor content becomes](#what-the-editor-content-becomes)
 - [Variables](#variables)
+- [Variables from code](#variables-from-code)
 - [Escaping](#escaping)
 - [Links](#links)
 - [Filters](#filters)
@@ -54,6 +55,156 @@ To catch missing data, add entries under **Variables** and tick **Required**.
 A send that omits a required variable, or passes `null` or `''`, is rejected
 before an email is created. A dotted name such as `user.name` is looked up as
 a nested path. Templates without declared variables accept anything.
+
+Your code can also say which variables it passes for a slug. See
+[Variables from code](#variables-from-code).
+
+## Variables from code
+
+The `templates` option holds a schema for each template slug your code sends.
+A schema lists the variables a send of that slug passes. Wrap it in
+`defineTemplates` so that TypeScript keeps the literal types:
+
+```typescript
+import { defineTemplates, mailingPlugin } from '@xtr-dev/payload-mailing'
+
+export const templates = defineTemplates({
+  'order-shipped': {
+    variables: {
+      orderNumber: { type: 'string', required: true, description: 'Shown in the subject.' },
+      customer: {
+        type: 'object',
+        required: true,
+        fields: { name: { type: 'string', required: true } },
+      },
+      items: {
+        type: 'array',
+        items: { type: 'object', fields: { title: { type: 'string' }, quantity: { type: 'number' } } },
+      },
+      trackingUrl: { type: 'url' },
+    },
+  },
+})
+
+mailingPlugin({ templates })
+```
+
+Each variable has a `type`, and optionally `required` and a `description`
+that the template editor shows. The types are:
+
+| Type | A value matches when it is |
+| --- | --- |
+| `string` | a string |
+| `number` | a finite number |
+| `boolean` | `true` or `false` |
+| `date` | a `Date`, or a string that `new Date()` can read |
+| `url` | a string that `new URL()` can read without a base, so an absolute URL with any scheme |
+| `email` | a plain address such as `ada@example.com`, the same rule as for recipients |
+| `object` | an object. Its `fields` are schemas of their own. |
+| `array` | an array. Each element has to match `items`. |
+
+A name with a dot, such as `'user.name'`, is a path into a nested object,
+as in the **Variables** list. In the template, nested values are written
+`{{ customer.name }}`.
+
+### What a send checks
+
+`sendEmail` with a slug that has a schema checks the variables before it
+looks up the template. A required variable without a value, or a value of
+the wrong type, refuses the send with a `TemplateVariablesError`, and no email
+is created. `null` and `''` count as no value, as they do for the
+**Required** flag.
+
+The error names every problem by its path:
+
+```text
+Template "order-shipped" was given invalid variables: customer.name must be a string, got number; orderNumber is required (string) but missing
+```
+
+Its `problems` property holds the same sentences as an array, and
+`templateSlug` holds the slug.
+
+Variables that the schema does not name are allowed and passed to the
+template as usual. An optional object that is not passed is not checked, so
+its required fields only count when the object is there. A
+[send-time variable](#send-time-variables) counts as passed and its type is
+not checked, because its value is only known when the email goes out.
+
+### Typed sends
+
+`createMailer` gives a `sendEmail` that TypeScript checks against the same
+schemas. The slug has to be one of them, required variables have to be
+there, and each value has to have its type:
+
+```typescript
+import { createMailer } from '@xtr-dev/payload-mailing'
+import { templates } from './templates'
+
+const mailer = createMailer(templates)
+
+await mailer.sendEmail(payload, {
+  template: {
+    slug: 'order-shipped',
+    variables: { orderNumber: 'A-1042', customer: { name: 'Ada' } },
+  },
+  data: { to: 'ada@example.com' },
+})
+```
+
+In a typed send, a variable name that the schema does not have is a type
+error, so a typo is found before the code runs. The plain `sendEmail` still
+takes any slug and any variables, and checks them at run time only. Both
+use the schema from the plugin option at run time, so pass the same object to
+`mailingPlugin` and to `createMailer`.
+
+### In the template editor
+
+A template whose slug has a schema gets a **Variables from code** panel
+above the **Variables** list. It lists every variable with its type, whether
+it is required, and its description.
+
+<p align="center"><img src="https://raw.githubusercontent.com/xtr-dev/payload-mailing/main/.github/assets/screenshots/template-variables-from-code.png" width="820" alt="The Variables from code panel: a table of the variables of order-shipped with their types and descriptions, and two warnings below it, one for a typo in the subject and one for a required variable that the template does not use."></p>
+
+As you edit, the panel checks the subject, the content and link URLs
+against the schema and shows two kinds of warning:
+
+- A variable the template uses that the schema does not provide. This is
+  most often a typo, such as `{{ ordrNumber }}`.
+- A required variable that the template never uses.
+
+A variable inside a condition or a loop counts as used. Loop variables, such
+as `item` in `{% for item in items %}`, and variables the template assigns
+itself are not checked. A required variable that only the template's layout
+uses counts as used.
+
+The warnings do not stop a save. After a save that leaves warnings, a
+message says so. To refuse such a save instead, set
+`templateSchemaWarnings: 'block'`. The save then fails with the warnings as
+errors on the **Content** field, also for a save through the API. A template
+that does not parse is not refused by this check.
+
+The checks use the analysis of LiquidJS, the default engine. With
+`templateEngine: 'mustache'` or `'simple'`, or a `templateRenderer`, the panel
+lists the variables and says that the template is not checked. Sends are
+checked in every case.
+
+The panel is a component from the import map, like the preview.
+`adminPreview: false` leaves it out. The check on save still runs.
+
+### Variables from code and the Variables list
+
+For a slug that has a schema, the schema replaces the **Variables** list of
+the template document. `sendEmail` does not check the **Required** flags of
+that list, and the list is read-only in the admin panel. A change to it
+through the API is ignored, as for any field the user may not update.
+
+Templates whose slug has no schema work as before: their **Variables** list
+is checked on every send, and the panel is not shown.
+
+When the app starts, the plugin logs a warning for each slug in `templates`
+that has no template document yet. It still starts, because templates are
+content that an editor may create later. A send to such a slug fails with
+`Template not found`, as it does without a schema.
 
 ## Escaping
 
@@ -304,4 +455,5 @@ The preview needs the import map entry from step 3 of the
 `renderTemplate(payload, slug, variables)` renders the same way in code and
 resolves with `{ html, text, subject }`. It applies the layout, `perPart`
 values and `strictTemplates` like a send does. It throws when the slug does
-not exist. It does not check required variables.
+not exist. It does not check required variables or the schema from
+`templates`.

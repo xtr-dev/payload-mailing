@@ -229,6 +229,30 @@ Unsubscribe: https://example.com/unsubscribe`,
         },
         defaultLayout: 'branded',
 
+        // Variables from code for one slug. The template editor lists them for
+        // a template with this slug and warns about typos and unused required
+        // variables. No template is seeded for it, so the app logs that at
+        // startup until one is created.
+        templates: {
+          'order-shipped': {
+            variables: {
+              customer: {
+                type: 'object',
+                description: 'The person who placed the order.',
+                fields: { name: { type: 'string', description: 'First name.', required: true } },
+                required: true,
+              },
+              items: {
+                type: 'array',
+                description: 'What was shipped.',
+                items: { type: 'object', fields: { title: { type: 'string' }, quantity: { type: 'number' } } },
+              },
+              orderNumber: { type: 'string', description: 'Shown in the subject.', required: true },
+              trackingUrl: { type: 'url', description: 'Link to the carrier page.' },
+            },
+          },
+        },
+
         // Optional: Custom rich text editor configuration
         // Comment out to use default lexical editor
         richTextEditor: lexicalEditor({

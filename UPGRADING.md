@@ -9,6 +9,32 @@ needs a migration on Postgres and SQLite: run `payload migrate:create`, review
 the file, then `payload migrate`. In development with schema push, Payload
 applies the change on the next start. MongoDB needs nothing.
 
+## Unreleased
+
+### New: variable schemas per template slug
+
+The new `templates` option describes the variables your code passes for each
+template slug. Nothing changes until you set it. See
+[Variables from code](https://github.com/xtr-dev/payload-mailing/blob/main/docs/templates.md#variables-from-code).
+
+What changes for a slug you add to `templates`:
+
+- `sendEmail` refuses a send with a missing required variable or a value of
+  the wrong type, with a `TemplateVariablesError`. Check that your sends of
+  that slug pass what the schema says before you deploy.
+- The **Required** flags in the template's **Variables** list are no longer
+  checked for that slug. The list becomes read-only in the admin panel, and
+  changes to it through the API are ignored. Move any required variable from
+  the list into the schema.
+- With `templateSchemaWarnings: 'block'`, a template of that slug that uses a
+  variable the schema does not provide, or does not use a required one,
+  cannot be saved. Check your existing templates in the editor first.
+
+The template form gets a new component from the import map,
+`@xtr-dev/payload-mailing/client#TemplateVariableSchema`. Run
+`payload generate:importmap` after the upgrade. With `adminPreview: false` it
+is not used. The database schema does not change.
+
 ## To 0.15.0
 
 ### Breaking: Node.js 18 and 20 are no longer supported

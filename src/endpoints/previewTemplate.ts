@@ -38,7 +38,7 @@ const templatesSlugOf = (req: PayloadRequest): string => {
  * renders the draft they send, not a stored document. The collection's slug is
  * read from the mailing context so renamed collections are respected.
  */
-async function canEditTemplates(req: PayloadRequest): Promise<boolean> {
+export async function canEditTemplates(req: PayloadRequest): Promise<boolean> {
   const slug = templatesSlugOf(req)
   const collection = (req.payload.collections as Record<string, { config?: { access?: Record<string, unknown> } } | undefined>)[slug]
   const access = collection?.config?.access

@@ -78,3 +78,48 @@ describe('onInit ordering (initOrder)', () => {
     expect(payload.mailing).toBeDefined()
   })
 })
+
+describe('onInit with the templates option', () => {
+  const withLogger = (find: ReturnType<typeof vi.fn>) => {
+    const logged = { warn: [] as string[] }
+    const child = {
+      debug: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn((message: string) => logged.warn.push(message)),
+    }
+    return { logged, payload: { db: {}, email: {}, find, logger: { child: () => child } } as any }
+  }
+
+  it('logs the slugs that have a schema but no template, and starts', async () => {
+    const find = vi.fn().mockResolvedValue({ docs: [{ slug: 'welcome' }] })
+    const { logged, payload } = withLogger(find)
+    const built = mailingPlugin({
+      templates: { 'order-shipped': { variables: {} }, welcome: { variables: {} } },
+    } as never)({ collections: [] } as unknown as Config)
+
+    await expect(built.onInit!(payload)).resolves.toBeUndefined()
+    expect(find).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'email-templates', where: { slug: { in: ['order-shipped', 'welcome'] } } }),
+    )
+    expect(logged.warn.some((message) => message.includes('"order-shipped"') && !message.includes('"welcome"'))).toBe(true)
+  })
+
+  it('starts when the lookup fails', async () => {
+    const find = vi.fn().mockRejectedValue(new Error('no such table'))
+    const { payload } = withLogger(find)
+    const built = mailingPlugin({ templates: { welcome: { variables: {} } } } as never)({
+      collections: [],
+    } as unknown as Config)
+
+    await expect(built.onInit!(payload)).resolves.toBeUndefined()
+    expect(payload.mailing).toBeDefined()
+  })
+
+  it('does not look anything up without the option', async () => {
+    const find = vi.fn()
+    const { payload } = withLogger(find)
+    await mailingPlugin({} as never)({ collections: [] } as unknown as Config).onInit!(payload)
+    expect(find).not.toHaveBeenCalled()
+  })
+})
