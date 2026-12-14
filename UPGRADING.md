@@ -4,7 +4,7 @@ What to do when moving between versions of `@xtr-dev/payload-mailing`, newest
 first. The [changelog](https://github.com/xtr-dev/payload-mailing/blob/main/CHANGELOG.md)
 lists every change. Until 1.0, a minor version can contain breaking changes.
 
-0.5.0 and the unreleased version change the database schema. A schema change
+Two versions change the database schema: 0.5.0 and 0.14.0. A schema change
 needs a migration on Postgres and SQLite: run `payload migrate:create`, review
 the file, then `payload migrate`. In development with schema push, Payload
 applies the change on the next start. MongoDB needs nothing.
@@ -402,8 +402,7 @@ adapter's. Nothing changes when `defaultFrom` is set.
 written in that request's transaction: both are stored when it commits and
 gone when it rolls back.
 
-With `processImmediately` and an open transaction,
-`sendEmail` resolves with the `pending` email, the send runs right after the
+With `processImmediately` and an open transaction, `sendEmail` resolves with the `pending` email, the send runs right after the
 commit, and a failed delivery is logged and retried instead of thrown. Calls
 without `req` behave as before. See
 [Sending from a hook](https://github.com/xtr-dev/payload-mailing/blob/main/docs/sending.md#sending-from-a-hook).
@@ -521,9 +520,8 @@ email only becomes `failed` when its attempts are used up, so the call found
 nothing. It now gives up to 20 `failed` emails one more attempt each, once
 `retryDelay` has passed since their last attempt.
 
-Call it by hand after you
-fixed the cause. On a schedule it resends a permanently failing email on
-every call.
+Call it by hand after you fixed the cause. On a schedule it resends a
+permanently failing email on every call.
 
 ### Emails stuck in `processing` are released
 
@@ -532,10 +530,9 @@ An email whose process stopped during a send stayed `processing`. Now
 `processing` for longer than the new `processingTimeout` option (default 15
 minutes). The interrupted send counts as a failed attempt.
 
-Keep the option
-well above your slowest send, because a send that runs longer can be sent
-twice. Run one of the two calls on a schedule to get the release; a job
-runner alone does not do it.
+Keep the option well above your slowest send, because a send that runs
+longer can be sent twice. Run one of the two calls on a schedule to get the
+release. A job runner alone does not release stuck emails.
 
 ### Smaller changes
 
@@ -663,7 +660,9 @@ dependencies for it.
 ### Variables are HTML-escaped in the HTML body
 
 With the LiquidJS and simple engines, a variable with markup in its value
-used to be inserted into the HTML body as markup. It is now escaped. Where markup is intended, write
+used to be inserted into the HTML body as markup. It is now escaped.
+
+Where markup is intended, write
 `{{ value | raw }}` (LiquidJS) or `{{{ value }}}` (Mustache), and only for
 values your own code produced. The subject and the text body are not escaped.
 
