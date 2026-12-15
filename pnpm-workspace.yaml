@@ -25,6 +25,10 @@ overrides:
   '@eslint/plugin-kit@<0.3.4': ^0.3.4
   # @payloadcms/eslint-config bundles typescript-eslint 8.26.1, which pins minimatch 9.
   minimatch@>=7.0.0 <11.0.10: ^11.0.10
-  # @payloadcms/db-mongodb > mongoose 8 pins mongodb ~6.20.0. 6.22.0 is the lowest 6.x
-  # release with the fix for GHSA-77w5-j825-v4qm.
-  mongodb@>=6.11.0 <6.22.0: 6.22.0
+  # @payloadcms/db-mongodb > mongoose 8 pins mongodb ~6.20.0. No 6.x release has the
+  # fixes for the SRV validation advisory (fixed in 7.8.0) and the OIDC ENVIRONMENT
+  # advisory (fixed in 7.9.0), so the dev tree is moved to mongodb 7.
+  mongodb@<7.9.0: 7.10.0
+  # mongodb 7 rejects BSON values created by bson 6 (BSONVersionError: Unsupported
+  # BSON version), which mongoose 8 otherwise creates, so bson moves to 7 as well.
+  bson@<7.3.4: 7.3.4
