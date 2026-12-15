@@ -2,6 +2,22 @@
 
 Releases up to v0.6.0, and notes written before the switch to generated changelogs, are in [changelog/HISTORY.md](changelog/HISTORY.md).
 
+## [0.16.0](https://github.com/xtr-dev/payload-mailing/compare/v0.15.0...v0.16.0) - 2026-12-15
+
+### Features
+- variable schemas per template slug ([#231](https://github.com/xtr-dev/payload-mailing/issues/231)) ([afd358d](https://github.com/xtr-dev/payload-mailing/commit/afd358dd21da56d90af4c7d1c60312507c2fb724))
+
+### Fixes
+- inherited object members are not template variables ([#234](https://github.com/xtr-dev/payload-mailing/issues/234)) ([ef4103f](https://github.com/xtr-dev/payload-mailing/commit/ef4103f6eb0c031d7d9b5be9ee685edfd0a09641))
+- nested shape for dotted schema names, and review fixes ([#233](https://github.com/xtr-dev/payload-mailing/issues/233)) ([6973ee0](https://github.com/xtr-dev/payload-mailing/commit/6973ee0a0e84d83a22e5e276b3ce21ab0041a7a1))
+- templates can no longer read files on the server ([#232](https://github.com/xtr-dev/payload-mailing/issues/232)) ([7e5b5bb](https://github.com/xtr-dev/payload-mailing/commit/7e5b5bb4f0822d7675961b6cd01c2409a92695b7))
+
+### Other
+- name both schema-changing versions ([#230](https://github.com/xtr-dev/payload-mailing/issues/230)) ([34ea181](https://github.com/xtr-dev/payload-mailing/commit/34ea181d84b405ef86b3bbd484ce4076c4519b88))
+- plainer wording, shorter paragraphs, no contractions ([#229](https://github.com/xtr-dev/payload-mailing/issues/229)) ([1749cd2](https://github.com/xtr-dev/payload-mailing/commit/1749cd211b9b23078c031d0f334d515bb4d5d5a7))
+- add a Works with section to the README ([#228](https://github.com/xtr-dev/payload-mailing/issues/228)) ([96bf7c3](https://github.com/xtr-dev/payload-mailing/commit/96bf7c36264ff48003d020937ff368a877add6e4))
+- link the Kiln live demo ([#227](https://github.com/xtr-dev/payload-mailing/issues/227)) ([59ff3bc](https://github.com/xtr-dev/payload-mailing/commit/59ff3bca94f211d74122587893fb388c2a513b62))
+
 ## [0.15.0](https://github.com/xtr-dev/payload-mailing/compare/v0.14.1...v0.15.0) - 2026-12-14
 
 ### Breaking
