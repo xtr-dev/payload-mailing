@@ -1,0 +1,4 @@
+{
+  "adapters": ["sqlite", "postgres", "mongodb"],
+  "from": ["latest"]
+}
