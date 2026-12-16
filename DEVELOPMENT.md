@@ -41,6 +41,7 @@ pnpm test:int    # integration tests: boots the dev app against SQLite (dev/int.
 pnpm test:db     # database tests: real Payload instances on SQLite (tests/*.test.ts)
 pnpm test:e2e    # Playwright against `pnpm dev` on port 3300 (dev/e2e.spec.ts)
 pnpm build       # compile to dist/
+pnpm test:upgrade  # build, then upgrade a database the last published version filled, see below
 pnpm dev:build   # production build of the dev app (type-checks dev/ and src/ together)
 ```
 
@@ -58,9 +59,40 @@ are not removed, so use a server you throw away.
 
 CI (`.github/workflows/ci.yml`) runs `scripts/check-readme-peer-version.sh`,
 lint, typecheck, knip, unit and integration tests and the build on every pull request,
-and the database tests on SQLite, Postgres and a MongoDB replica set.
+and the database tests and the upgrade test on SQLite, Postgres and a MongoDB replica set.
 The README's `PayloadCMS ^x.y.z` requirement must match the `payload` peer
 dependency, or that script fails.
+
+## Upgrade test
+
+`pnpm test:upgrade` installs a host application with the last published version of the
+plugin, creates the schema and stores data with it, installs this build in its place and
+upgrades the database. Then it does the upgrade a second time, which must find nothing left
+to do. The other tests start on empty databases and cannot show a migration that fails on
+what an earlier version stored.
+
+The runner is shared by the xtr-dev plugins.
+[Its README](https://github.com/xtr-dev/.github/blob/main/upgrade-test/README.md) describes the
+phases of a run and the files a plugin supplies. `upgrade-test/run.mjs` downloads it, so the
+test needs the network: for the runner, and for the npm registry.
+
+```bash
+pnpm test:upgrade                              # SQLite, with migrations and with schema push
+pnpm test:upgrade --mode migrations            # one mode: migrations or push
+DATABASE_ADAPTER=mongodb pnpm test:upgrade     # starts an in-memory replica set
+DATABASE_ADAPTER=postgres pnpm test:upgrade    # starts a Postgres container with Docker
+DATABASE_ADAPTER=postgres DATABASE_URI=postgres://postgres:postgres@127.0.0.1:5432/postgres pnpm test:upgrade
+```
+
+With `DATABASE_URI` the test creates databases of its own on that server, named
+`upgrade_test_…`, and drops them when it is done. A failure names the phase it happened in,
+for example `seed`, `upgrade-schema` or `assert`.
+
+What this plugin supplies is in `upgrade-test/`: `config.json` lists the databases and the
+version to upgrade from, `seed.mjs` runs with the old version and stores templates and emails in every status,
+and `assert.mjs` runs with this build, reads every seeded document back and writes to each
+collection. When a change alters what the plugin stores, add a document of the old shape to
+the seed and a check to the assertions.
 
 ## Layout
 
