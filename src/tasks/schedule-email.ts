@@ -33,12 +33,6 @@ const priorityMap: Record<string, number> = {
   normal: 5,
 }
 
-// Ensure value is an array of strings
-const ensureStringArray = (value: string | string[] | undefined): string[] | undefined => {
-  if (!value) {return undefined}
-  return Array.isArray(value) ? value : [value]
-}
-
 /**
  * Handler for the schedule-email task.
  * Creates/schedules an email using the payload-mailing service.
@@ -66,21 +60,22 @@ const scheduleEmailHandler: TaskHandler<'schedule-email'> = async ({ input, req 
     }
 
     // Build email options with properly typed values
-    const toArray = ensureStringArray(typedInput.to)
-    const ccArray = ensureStringArray(typedInput.cc)
-    const bccArray = ensureStringArray(typedInput.bcc)
     const priorityValue = typedInput.priority ? priorityMap[typedInput.priority] : 5
 
     const emailOptions: Parameters<typeof sendEmail>[1] = {
       data: {
-        bcc: bccArray,
-        cc: ccArray,
+        // Recipients pass through unchanged: sendEmail accepts a single
+        // address, a comma-separated string or an array, and splits a string
+        // itself. Wrapping a string in an array here kept it whole, so a
+        // comma-separated value failed the address check.
+        bcc: typedInput.bcc,
+        cc: typedInput.cc,
         from: typedInput.from,
         fromName: typedInput.fromName,
         priority: priorityValue,
         replyTo: typedInput.replyTo,
         scheduledAt: typedInput.scheduledAt,
-        to: toArray,
+        to: typedInput.to,
       },
       processImmediately: typedInput.processImmediately ?? false,
     }
