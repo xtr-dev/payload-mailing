@@ -1,7 +1,7 @@
 /**
- * Helpers of the stored-email preview (`EmailPreview`) that do not need a
- * browser, kept apart from the component so they can be unit-tested and
- * imported by server code. Nothing here may import a Node module: the file is
+ * Helpers of the stored-email and template previews (`EmailPreview`,
+ * `TemplatePreview`) that do not need a browser, kept apart from the
+ * components so they can be unit-tested and imported by server code. Nothing here may import a Node module: the file is
  * part of the client bundle.
  */
 

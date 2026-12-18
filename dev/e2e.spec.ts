@@ -64,6 +64,33 @@ test('shows a stored email in a sandboxed preview', async ({ page }) => {
   await expect(frame.locator('#heading')).toHaveText('Order A-1001')
 })
 
+// The template preview: the seeded welcome template uses the branded layout,
+// whose footer has an Unsubscribe link. Clicking it must not load the link's
+// target inside the preview frame, which would request the URL (for an
+// unsubscribe or one-time sign-in link, the request is the action).
+test('keeps a clicked link in the template preview from loading in the frame', async ({ page }) => {
+  await logIn(page, devUser.email)
+
+  // Requests leaving the admin origin are recorded and refused, so the test
+  // neither depends on example.com nor misses a load that would reach it.
+  const outbound: string[] = []
+  await page.route('https://example.com/**', async (route) => {
+    outbound.push(route.request().url())
+    await route.abort()
+  })
+
+  await page.goto('/admin/collections/email-templates')
+  await page.getByRole('link', { name: 'Welcome Email' }).first().click()
+  const frame = page.frameLocator('iframe[title="Email HTML preview"]')
+  const unsubscribe = frame.getByRole('link', { name: 'Unsubscribe' })
+  await expect(unsubscribe).toBeVisible()
+
+  await unsubscribe.click()
+  await page.waitForTimeout(500)
+  expect(outbound).toEqual([])
+  await expect(frame.getByRole('link', { name: 'Unsubscribe' })).toBeVisible()
+})
+
 // The emails list: recipients are stored as a list, which Payload's own cell
 // would print as JSON (`["one@example.com","two@example.com"]`). The plugin's
 // cell shows the addresses. The Jobs column shows the job of an email that

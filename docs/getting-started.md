@@ -80,8 +80,11 @@ and the field that show the jobs of an email.
 
 Each of them
 needs an import map entry, and the types command adds `Email` and `EmailTemplate` to
-your `payload-types.ts`. The dev server regenerates the import map itself, so
-the first command is only needed before a production build.
+your `payload-types.ts`. Run both commands after adding the plugin.
+
+The dev server regenerates the import map only when the config changes while
+it runs, not when it starts. Without the first command, the admin panel
+cannot find the plugin components.
 
 ```bash
 pnpm payload generate:importmap
