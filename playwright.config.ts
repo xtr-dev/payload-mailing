@@ -9,6 +9,9 @@ import { defineConfig } from '@playwright/test'
 // navigates with a relative `/admin` path.
 export default defineConfig({
   testDir: './dev',
+  // Generous because the dev server compiles each admin page on its first
+  // request, which takes tens of seconds on a CI runner.
+  timeout: 90_000,
   testMatch: '**/e2e.spec.ts',
   use: {
     baseURL: 'http://localhost:3300',

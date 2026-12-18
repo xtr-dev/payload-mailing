@@ -4,17 +4,25 @@ import { expect, test } from '@playwright/test'
 
 import { devUser, editorUser, viewerUser } from './helpers/credentials.js'
 
-// this is an example Playwright e2e test
-test('should render admin panel logo', async ({ page }) => {
+/**
+ * Logs in through the admin panel's login form.
+ *
+ * The form is filled only once the page has stopped loading. On a dev server
+ * that has just started, the login page and the dashboard are compiled on
+ * first request, and a form filled before React has taken over the page can
+ * be submitted without its values, which leaves the browser on the login page.
+ */
+const logIn = async (page: Page, email: string) => {
   await page.goto('/admin')
-
-  // login
-  await page.fill('#field-email', 'dev@payloadcms.com')
+  await page.waitForLoadState('networkidle')
+  await page.fill('#field-email', email)
   await page.fill('#field-password', 'test')
   await page.click('.form-submit button')
+  await expect(page).toHaveTitle(/Dashboard/, { timeout: 60_000 })
+}
 
-  // should show dashboard
-  await expect(page).toHaveTitle(/Dashboard/)
+test('should render admin panel logo', async ({ page }) => {
+  await logIn(page, devUser.email)
   await expect(page.locator('.graphic-icon')).toBeVisible()
 })
 
@@ -23,11 +31,7 @@ test('should render admin panel logo', async ({ page }) => {
 // admin panel. The preview must show the body in a frame that runs no script
 // and whose links do nothing.
 test('shows a stored email in a sandboxed preview', async ({ page }) => {
-  await page.goto('/admin')
-  await page.fill('#field-email', 'dev@payloadcms.com')
-  await page.fill('#field-password', 'test')
-  await page.click('.form-submit button')
-  await expect(page).toHaveTitle(/Dashboard/)
+  await logIn(page, devUser.email)
 
   const created = await page.request.post('/api/emails', {
     data: {
@@ -65,11 +69,7 @@ test('shows a stored email in a sandboxed preview', async ({ page }) => {
 // cell shows the addresses. The Jobs column shows the job of an email that
 // waits for its send time.
 test('lists the recipients of an email as addresses and its queued job', async ({ page }) => {
-  await page.goto('/admin')
-  await page.fill('#field-email', 'dev@payloadcms.com')
-  await page.fill('#field-password', 'test')
-  await page.click('.form-submit button')
-  await expect(page).toHaveTitle(/Dashboard/)
+  await logIn(page, devUser.email)
 
   const subject = `List e2e ${Date.now()}`
   const created = await page.request.post('/api/emails', {
@@ -107,14 +107,6 @@ test('lists the recipients of an email as addresses and its queued job', async (
 // dev app the editor and the viewer cannot read `payload-jobs` and the admin
 // can (see DevRole in helpers/credentials.ts).
 test.describe('the jobs of an email in the admin panel', () => {
-  const logIn = async (page: Page, email: string) => {
-    await page.goto('/admin')
-    await page.fill('#field-email', email)
-    await page.fill('#field-password', 'test')
-    await page.click('.form-submit button')
-    await expect(page).toHaveTitle(/Dashboard/)
-  }
-
   /**
    * Collects what must stay empty while a page is used: the responses the
    * server refused or failed, and the errors the browser console printed.
