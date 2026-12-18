@@ -14,7 +14,7 @@ const { previewTemplateHandler } = await import('./previewTemplate.js')
 const render = vi.fn(() => Promise.resolve({ html: '<p>x</p>', subject: 's', text: 'x' }))
 
 // Payload's logger API as used by createContextLogger (child() + level methods).
-const stubLogger = { child: () => stubLogger, error: vi.fn(), info: vi.fn(), warn: vi.fn() }
+const stubLogger = { child: () => stubLogger, debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() }
 
 // Stands in for Payload's findByID with access control: resolves with the
 // saved template, or rejects the way Payload does for a document the user may
