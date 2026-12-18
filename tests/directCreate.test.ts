@@ -219,6 +219,34 @@ describe('addresses of an emails document that is created or changed directly', 
     ).rejects.toThrow('Invalid email addresses: Ada <ada@example.com>')
   })
 
+  test('the schedule-email task splits comma-separated to, cc and bcc like sendEmail does', async () => {
+    const handler = ScheduleEmailTask.handler as TaskHandler<'schedule-email'>
+    const result = await handler({
+      input: {
+        bcc: 'bcc-one@example.com, bcc-two@example.com',
+        cc: 'cc-one@example.com, cc-two@example.com',
+        html: '<p>Hi</p>',
+        subject: 'Task with comma-separated recipients',
+        to: 'one@example.com, two@example.com',
+      },
+      req: { payload: app.payload },
+    } as never)
+
+    const output = (result as { output?: unknown }).output as { errorMessage?: string }
+    expect(output.errorMessage).toBeUndefined()
+
+    const { docs } = await app.payload.find({
+      collection: 'emails',
+      where: { subject: { equals: 'Task with comma-separated recipients' } },
+    })
+    expect(docs).toHaveLength(1)
+    expect(docs[0]).toMatchObject({
+      bcc: ['bcc-one@example.com', 'bcc-two@example.com'],
+      cc: ['cc-one@example.com', 'cc-two@example.com'],
+      to: ['one@example.com', 'two@example.com'],
+    })
+  })
+
   test('the schedule-email task still creates its email', async () => {
     const handler = ScheduleEmailTask.handler as TaskHandler<'schedule-email'>
     const result = await handler({

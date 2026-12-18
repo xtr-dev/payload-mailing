@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, PayloadRequest } from 'payload'
 
 import { hasActiveTransaction } from '@xtr-dev/payload-tx'
 
@@ -9,6 +9,60 @@ import { ensureEmailJob } from '../utils/jobScheduler.js'
 import { createContextLogger } from '../utils/logger.js'
 import { denyAllAccess } from './access.js'
 import { splitAddressString, validateAddressList, validateSingleAddress } from './addressFields.js'
+
+/** How the `jobs` field of an email was last read during one request. */
+interface JobsReadSettings {
+  overrideAccess: boolean
+  /** Whether Payload would populate the jobs at the depth this read asked for. */
+  populate: boolean
+  showHiddenFields: boolean
+}
+
+/**
+ * The `jobs` read settings per email, per request.
+ *
+ * A create or update reads its result back before the collection's afterChange
+ * hook queues the email's job. That read finds no job, and the hook then puts
+ * the new job into the returned document. Payload has already populated the
+ * document by then, so the hook must populate the job itself when the read
+ * asked for it, or the caller gets a bare id where a later read of the same
+ * email gives a job document. The afterChange hook has no `depth` argument,
+ * so the field's afterRead hook, which has one, records it here.
+ */
+const jobsReadSettings = new WeakMap<PayloadRequest, Map<string, JobsReadSettings>>()
+
+/**
+ * Returns the jobs as documents, in the order of `jobIds`, when the read that
+ * produced `doc` asked for population, and the ids otherwise. A job the
+ * request may not read stays an id, which is what Payload's own population
+ * leaves for a relation it cannot read.
+ */
+const jobsForResult = async (
+  req: PayloadRequest,
+  jobIds: (number | string)[],
+  settings: JobsReadSettings | undefined,
+): Promise<unknown[]> => {
+  if (!settings?.populate) {
+    return jobIds
+  }
+  try {
+    const { docs } = await req.payload.find({
+      collection: 'payload-jobs',
+      depth: 0,
+      limit: jobIds.length,
+      overrideAccess: settings.overrideAccess,
+      pagination: false,
+      req,
+      showHiddenFields: settings.showHiddenFields,
+      where: { id: { in: jobIds } },
+    })
+    const byId = new Map(docs.map((job) => [String(job.id), job]))
+    return jobIds.map((id) => byId.get(String(id)) ?? id)
+  } catch {
+    // A request without read access to payload-jobs is refused outright.
+    return jobIds
+  }
+}
 
 const Emails: CollectionConfig = {
   slug: 'emails',
@@ -229,11 +283,23 @@ const Emails: CollectionConfig = {
       hasMany: true,
       hooks: {
         afterRead: [
-          async ({ originalDoc, req }) => {
+          async ({ currentDepth, depth, originalDoc, overrideAccess, req, showHiddenFields }) => {
             const emailId = resolveID(originalDoc as { id: number | string } | undefined)
             if (emailId === undefined) {
               return []
             }
+            let readsOfRequest = jobsReadSettings.get(req)
+            if (!readsOfRequest) {
+              readsOfRequest = new Map()
+              jobsReadSettings.set(req, readsOfRequest)
+            }
+            readsOfRequest.set(String(emailId), {
+              overrideAccess: overrideAccess === true,
+              // The test Payload's relationship population applies: a top-level
+              // read has `currentDepth` 1, and `depth` 0 populates nothing.
+              populate: depth !== undefined && depth > 0 && (currentDepth ?? 1) <= depth,
+              showHiddenFields: showHiddenFields === true,
+            })
             try {
               // The request is the batch key: every email of one `find` result
               // is read with the same request, so they share one lookup.
@@ -320,6 +386,10 @@ const Emails: CollectionConfig = {
         // helper cannot inspect counts as "no transaction".
         const contextAtStart = req.context
 
+        // Taken before the job is queued: queueing reads emails with the same
+        // request, which records other settings for this email.
+        const readSettings = jobsReadSettings.get(req)?.get(String(doc.id))
+
         let inTransaction = false
         try {
           inTransaction = await hasActiveTransaction(req.payload, req)
@@ -371,7 +441,7 @@ const Emails: CollectionConfig = {
             // that already has jobs is the full one and stays, and so does a
             // field the read left out (`select`).
             if (Array.isArray(doc.jobs) && doc.jobs.length === 0) {
-              return { ...doc, jobs: jobIds }
+              return { ...doc, jobs: await jobsForResult(req, jobIds, readSettings) }
             }
           }
         } catch (error) {
