@@ -3,6 +3,8 @@
 import { useAllFormFields, useConfig, useDocumentInfo, useLocale } from '@payloadcms/ui'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { toPreviewDocument } from '../utils/emailPreview.js'
+
 interface PreviewResult {
   html: string
   /**
@@ -219,8 +221,11 @@ export const TemplatePreview: React.FC = () => {
           <iframe
             // Empty sandbox: render markup but disable scripts, forms and
             // same-origin access so preview content can never execute.
+            // toPreviewDocument makes every link ask for a new window, which
+            // the sandbox refuses, so a click cannot load a link's target in
+            // the frame and request it (an unsubscribe link, for example).
             sandbox=""
-            srcDoc={result?.html || '<!-- no content -->'}
+            srcDoc={toPreviewDocument(result?.html || '<!-- no content -->')}
             style={{ border: 0, display: 'block', height: 480, width: '100%' }}
             title="Email HTML preview"
           />
