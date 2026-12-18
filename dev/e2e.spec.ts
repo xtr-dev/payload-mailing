@@ -69,11 +69,7 @@ test('shows a stored email in a sandboxed preview', async ({ page }) => {
 // target inside the preview frame, which would request the URL (for an
 // unsubscribe or one-time sign-in link, the request is the action).
 test('keeps a clicked link in the template preview from loading in the frame', async ({ page }) => {
-  await page.goto('/admin')
-  await page.fill('#field-email', 'dev@payloadcms.com')
-  await page.fill('#field-password', 'test')
-  await page.click('.form-submit button')
-  await expect(page).toHaveTitle(/Dashboard/)
+  await logIn(page, devUser.email)
 
   // Requests leaving the admin origin are recorded and refused, so the test
   // neither depends on example.com nor misses a load that would reach it.
