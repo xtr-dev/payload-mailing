@@ -75,6 +75,28 @@ describe("the emails collection's jobs field", () => {
     expect(read.jobs[0]).toMatchObject({ input: { emailId: String(email.id) }, taskSlug: 'process-email' })
   })
 
+  test('a create returns the job it queued in the shape its depth asks for', async () => {
+    const data = { html: '<p>Hi</p>', scheduledAt: inAnHour(), to: ['ada@example.com'] }
+
+    // With depth the job is a document, as it is when the email is read later.
+    const populated = await app.payload.create({
+      collection: 'emails',
+      data: { ...data, subject: 'Create at depth 1' },
+      depth: 1,
+    })
+    expect(populated.jobs).toHaveLength(1)
+    expect(populated.jobs?.[0]).toMatchObject({ input: { emailId: String(populated.id) }, taskSlug: 'process-email' })
+
+    // Without depth it is the id.
+    const bare = await app.payload.create({
+      collection: 'emails',
+      data: { ...data, subject: 'Create at depth 0' },
+      depth: 0,
+    })
+    const [job] = await jobsOfEmail(app.payload, bare.id)
+    expect(bare.jobs).toEqual([job.id])
+  })
+
   test('an email whose job has run and was removed lists no job', async () => {
     const email = await sendEmail(app.payload, {
       data: { html: '<p>Hi</p>', subject: 'Now', to: 'ada@example.com' },
