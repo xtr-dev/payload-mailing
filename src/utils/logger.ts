@@ -21,8 +21,10 @@ export function getPluginLogger(payload: Payload) {
       plugin: '@xtr-dev/payload-mailing'
     })
 
-    // Log the configured log level on first initialization
-    pluginLogger.info(`Logger initialized with level: ${logLevel}`)
+    // Reported at debug: this line describes the logger's own configuration,
+    // not plugin activity, and at info it appeared once in every process that
+    // loads the plugin (builds, migrations, job workers, each Next.js worker).
+    pluginLogger.debug(`Logger initialized with level: ${logLevel}`)
 
     pluginLoggers.set(payload, pluginLogger)
   }

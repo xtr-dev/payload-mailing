@@ -27,4 +27,12 @@ describe('getPluginLogger', () => {
     expect(loggerA1).toBe(loggerA2)
     expect(loggerA1).not.toBe(loggerB)
   })
+
+  it('reports its own level at debug, not info, so a process start prints nothing', () => {
+    const payload = makeMockPayload()
+    const logger = getPluginLogger(payload)
+
+    expect(logger.info).not.toHaveBeenCalled()
+    expect(logger.debug).toHaveBeenCalledWith(expect.stringContaining('Logger initialized'))
+  })
 })
