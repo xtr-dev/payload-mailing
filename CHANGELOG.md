@@ -2,6 +2,23 @@
 
 Releases up to v0.6.0, and notes written before the switch to generated changelogs, are in [changelog/HISTORY.md](changelog/HISTORY.md).
 
+## [0.16.1](https://github.com/xtr-dev/payload-mailing/compare/v0.16.0...v0.16.1) - 2026-12-18
+
+### Fixes
+- keep links in the template preview from loading inside the frame ([#241](https://github.com/xtr-dev/payload-mailing/issues/241)) ([758a9e8](https://github.com/xtr-dev/payload-mailing/commit/758a9e895b2e6cb943957396921640c5b15144fa))
+- log the logger's own level at debug instead of info ([#239](https://github.com/xtr-dev/payload-mailing/issues/239)) ([867faac](https://github.com/xtr-dev/payload-mailing/commit/867faac6ce15b5e76b0db0b83951c9f4d6164ead))
+- return the queued job of a created email in the shape its depth asks for ([#242](https://github.com/xtr-dev/payload-mailing/issues/242)) ([fb51e8e](https://github.com/xtr-dev/payload-mailing/commit/fb51e8e1fe48493e91db18b1edbe2226be98d44e))
+- accept comma-separated to, cc and bcc in the schedule-email task ([#240](https://github.com/xtr-dev/payload-mailing/issues/240)) ([fdddf04](https://github.com/xtr-dev/payload-mailing/commit/fdddf04c0a52232392edde99fa956b7056c4543e))
+
+### Other
+- **deps:** move @xtr-dev/payload-tx to ^0.3.0 ([#244](https://github.com/xtr-dev/payload-mailing/issues/244)) ([905c254](https://github.com/xtr-dev/payload-mailing/commit/905c25452bed2abe1683e1186ef8d579bb78aed0))
+- run the Playwright spec dev/e2e.spec.ts ([#243](https://github.com/xtr-dev/payload-mailing/issues/243)) ([ac22e9e](https://github.com/xtr-dev/payload-mailing/commit/ac22e9e777c361a3de45bb3327a9969118c39afe))
+- name the 0.16.0 section in the upgrade guide ([#238](https://github.com/xtr-dev/payload-mailing/issues/238)) ([734275b](https://github.com/xtr-dev/payload-mailing/commit/734275b9beaa85fca815487cffc8792cb90de370))
+- **deps-dev:** bump @playwright/test from 1.65.2 to 1.66.0 in the development group across 1 directory ([#226](https://github.com/xtr-dev/payload-mailing/issues/226)) ([b88a828](https://github.com/xtr-dev/payload-mailing/commit/b88a82809dc54644ac20fc9b855b4a5d2a52c381))
+- pin the upgrade test to the v1 tag of the shared workflows ([#237](https://github.com/xtr-dev/payload-mailing/issues/237)) ([fdbece9](https://github.com/xtr-dev/payload-mailing/commit/fdbece9cac553fce9600bbbfdfa60fab6df2900d))
+- run the shared upgrade test ([#236](https://github.com/xtr-dev/payload-mailing/issues/236)) ([1796a4b](https://github.com/xtr-dev/payload-mailing/commit/1796a4b158e3b0f0a09eebeecf2665b01a621dde))
+- **deps-dev:** force mongodb 7.10.0 and bson 7.3.4 in the dev tree ([#235](https://github.com/xtr-dev/payload-mailing/issues/235)) ([1f90922](https://github.com/xtr-dev/payload-mailing/commit/1f90922ef05b5ac0d2821fce43b76ae8d9d68dbd))
+
 ## [0.16.0](https://github.com/xtr-dev/payload-mailing/compare/v0.15.0...v0.16.0) - 2026-12-15
 
 ### Features

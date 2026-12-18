@@ -3,6 +3,117 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.16.1",
+      "date": "2026-12-18",
+      "commit": "758a9e8",
+      "breaking": false,
+      "groups": {
+        "fixes": [
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "keep links in the template preview from loading inside the frame (#241)",
+            "commit": "758a9e8",
+            "hash": "758a9e895b2e6cb943957396921640c5b15144fa",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "log the logger's own level at debug instead of info (#239)",
+            "commit": "867faac",
+            "hash": "867faac6ce15b5e76b0db0b83951c9f4d6164ead",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "return the queued job of a created email in the shape its depth asks for (#242)",
+            "commit": "fb51e8e",
+            "hash": "fb51e8e1fe48493e91db18b1edbe2226be98d44e",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "fix",
+            "scope": null,
+            "description": "accept comma-separated to, cc and bcc in the schedule-email task (#240)",
+            "commit": "fdddf04",
+            "hash": "fdddf04c0a52232392edde99fa956b7056c4543e",
+            "breaking": false,
+            "notes": []
+          }
+        ],
+        "other": [
+          {
+            "type": "chore",
+            "scope": "deps",
+            "description": "move @xtr-dev/payload-tx to ^0.3.0 (#244)",
+            "commit": "905c254",
+            "hash": "905c25452bed2abe1683e1186ef8d579bb78aed0",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "ci",
+            "scope": null,
+            "description": "run the Playwright spec dev/e2e.spec.ts (#243)",
+            "commit": "ac22e9e",
+            "hash": "ac22e9e777c361a3de45bb3327a9969118c39afe",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "docs",
+            "scope": null,
+            "description": "name the 0.16.0 section in the upgrade guide (#238)",
+            "commit": "734275b",
+            "hash": "734275b9beaa85fca815487cffc8792cb90de370",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "build",
+            "scope": "deps-dev",
+            "description": "bump @playwright/test from 1.65.2 to 1.66.0 in the development group across 1 directory (#226)",
+            "commit": "b88a828",
+            "hash": "b88a82809dc54644ac20fc9b855b4a5d2a52c381",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "ci",
+            "scope": null,
+            "description": "pin the upgrade test to the v1 tag of the shared workflows (#237)",
+            "commit": "fdbece9",
+            "hash": "fdbece9cac553fce9600bbbfdfa60fab6df2900d",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "test",
+            "scope": null,
+            "description": "run the shared upgrade test (#236)",
+            "commit": "1796a4b",
+            "hash": "1796a4b158e3b0f0a09eebeecf2665b01a621dde",
+            "breaking": false,
+            "notes": []
+          },
+          {
+            "type": "build",
+            "scope": "deps-dev",
+            "description": "force mongodb 7.10.0 and bson 7.3.4 in the dev tree (#235)",
+            "commit": "1f90922",
+            "hash": "1f90922ef05b5ac0d2821fce43b76ae8d9d68dbd",
+            "breaking": false,
+            "notes": []
+          }
+        ]
+      }
+    },
+    {
       "version": "0.16.0",
       "date": "2026-12-15",
       "commit": "ef4103f",
@@ -631,92 +742,6 @@
             "description": "remove the unused @payloadcms/db-postgres devDependency (#177)",
             "commit": "bd7b37c",
             "hash": "bd7b37cf5f91d81aff6f28c71578365e06739f73",
-            "breaking": false,
-            "notes": []
-          }
-        ]
-      }
-    },
-    {
-      "version": "0.9.0",
-      "date": "2026-11-27",
-      "commit": "d4624a5",
-      "breaking": true,
-      "groups": {
-        "breaking": [
-          {
-            "type": "fix",
-            "scope": "templates",
-            "description": "require liquidjs ^10.30.1 so {% echo %} output is HTML-escaped (#174)",
-            "commit": "253f847",
-            "hash": "253f8478eb2d0760f494740252019fe0c1875874",
-            "breaking": true,
-            "notes": []
-          },
-          {
-            "type": "fix",
-            "scope": "retry",
-            "description": "stop processAllEmails retrying emails that used up their attempts (#173)",
-            "commit": "ff8b0a6",
-            "hash": "ff8b0a66853c7cc834073070dcbc7bd60ee806da",
-            "breaking": true,
-            "notes": []
-          },
-          {
-            "type": "fix",
-            "scope": "send",
-            "description": "throw ImmediateProcessingError when an immediate send is not delivered (#172)",
-            "commit": "318618b",
-            "hash": "318618bedddc29af2476e4c450c0047d7fa09eb4",
-            "breaking": true,
-            "notes": []
-          }
-        ],
-        "fixes": [
-          {
-            "type": "fix",
-            "scope": "templates",
-            "description": "require liquidjs ^10.30.1 so {% echo %} output is HTML-escaped (#174)",
-            "commit": "253f847",
-            "hash": "253f8478eb2d0760f494740252019fe0c1875874",
-            "breaking": true,
-            "notes": []
-          },
-          {
-            "type": "fix",
-            "scope": "retry",
-            "description": "stop processAllEmails retrying emails that used up their attempts (#173)",
-            "commit": "ff8b0a6",
-            "hash": "ff8b0a66853c7cc834073070dcbc7bd60ee806da",
-            "breaking": true,
-            "notes": []
-          },
-          {
-            "type": "fix",
-            "scope": "send",
-            "description": "throw ImmediateProcessingError when an immediate send is not delivered (#172)",
-            "commit": "318618b",
-            "hash": "318618bedddc29af2476e4c450c0047d7fa09eb4",
-            "breaking": true,
-            "notes": []
-          }
-        ],
-        "other": [
-          {
-            "type": "docs",
-            "scope": "readme",
-            "description": "use the shared v0.x pre-release note (#176)",
-            "commit": "d4624a5",
-            "hash": "d4624a58816b1706a7fe2e69024ab5b2072cf9bb",
-            "breaking": false,
-            "notes": []
-          },
-          {
-            "type": "chore",
-            "scope": "dev",
-            "description": "make the dev app build and drop the unused mongodb adapter (#175)",
-            "commit": "24d6ffc",
-            "hash": "24d6ffc4b9331325f161f44a01c64329213691da",
             "breaking": false,
             "notes": []
           }
