@@ -121,7 +121,10 @@ export default buildConfig({
 ```
 
 With this config, `sendEmail` stores an email as `pending`, and within a
-minute the cron sends it and marks it `sent` in **Mailing → Emails**. Users
+minute the cron sends it and marks it `sent` in **Mailing → Emails**. Payload
+starts the cron at the first admin or API request after a restart. To start it
+with the server, load Payload with `cron: true` from `instrumentation.ts`, as in
+[Start the job runner when the server starts](https://github.com/xtr-dev/payload-mailing/blob/main/docs/queue.md#start-the-job-runner-when-the-server-starts). Users
 who pass `isStaff` can read emails and manage templates, and every other
 operation on the two collections stays denied.
 
