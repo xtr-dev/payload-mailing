@@ -57,7 +57,7 @@ export default buildConfig({
 })
 ```
 
-Four things in this config are easy to get wrong:
+Four settings in this config are often set wrong:
 
 - Both collections deny every operation until you grant it, so without the
   `access` entries nobody sees them in the admin panel. Sent emails contain
