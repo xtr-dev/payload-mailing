@@ -28,13 +28,45 @@ was last written more than a minute ago. Overlapping calls queue one job.
 ## Recommended production setup
 
 Run a job runner for the plugin's queue, and call `retryFailedEmails` from a
-scheduled route.
+scheduled route. These are two separate tasks. The job runner sends the
+emails. The route only recovers emails that a crash or a failed queue write
+left behind, and sends nothing itself.
+
+### Start the job runner when the server starts
+
+`jobs.autoRun` alone is not enough in a Next.js app. Payload starts the
+`autoRun` crons only when it is loaded with `cron: true`. The admin panel and
+Payload's REST API load it that way. A plain `getPayload({ config })` in your
+own routes and pages does not. After a restart, no email is sent until
+someone opens `/admin` or calls the API.
+
+Load Payload with `cron: true` when the server starts, from
+`instrumentation.ts` in the project root (in `src/` if your app uses it):
 
 ```typescript
-// payload.config.ts: the job runner, on a server that stays running.
-// `limit` raises the 10 jobs per minute of the quick start to 100.
-//   jobs: { autoRun: [{ cron: '* * * * *', queue: 'default', limit: 100 }] },
+// instrumentation.ts
+export async function register() {
+  // Payload needs Node.js. Skip the Edge runtime, where register() also runs.
+  if (process.env.NEXT_RUNTIME !== 'nodejs') return
 
+  const { getPayload } = await import('payload')
+  const { default: config } = await import('@payload-config')
+
+  // Starts the autoRun crons once per server process. Later getPayload calls reuse the instance.
+  await getPayload({ config, cron: true })
+}
+```
+
+### Recover stuck emails from a scheduled route
+
+On a server that stays running, the job runner is the `autoRun` entry of the
+quick start. Its `limit` sets how many jobs, and so emails, one tick runs.
+For example, `jobs: { autoRun: [{ cron: '* * * * *', queue: 'default', limit: 100 }] }`
+raises the 10 per minute of the quick start to 100.
+
+The route:
+
+```typescript
 // src/app/cron/mailing/route.ts
 import config from '@payload-config'
 import { retryFailedEmails } from '@xtr-dev/payload-mailing'

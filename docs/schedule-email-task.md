@@ -7,7 +7,9 @@ has to be a step in a Payload workflow or in an
 workflow, a plugin that runs workflows on collection events. Everywhere else,
 call `sendEmail` directly.
 
-The plugin does not register the task. Add it to your config:
+The plugin does not register the task. Add it to your config, or to the
+`steps` of payload-automation as in
+[In a payload-automation workflow](#in-a-payload-automation-workflow):
 
 ```typescript
 // payload.config.ts
@@ -26,6 +28,35 @@ await payload.jobs.queue({
   input: { to: 'ada@example.com', templateSlug: 'welcome', templateVariables: { firstName: 'Ada' } },
 })
 ```
+
+## In a payload-automation workflow
+
+With [`@xtr-dev/payload-automation`](https://github.com/xtr-dev/payload-automation),
+pass the task in the `steps` option of `workflowsPlugin` instead of
+`jobs.tasks`. That option is the list of step types a workflow may use, and
+the automation plugin registers each of them in `jobs.tasks` itself. See
+[Custom step types](https://github.com/xtr-dev/payload-automation/blob/main/docs/steps.md#custom-step-types).
+
+```typescript
+// payload.config.ts
+import { workflowsPlugin } from '@xtr-dev/payload-automation/server'
+import { ScheduleEmailTask } from '@xtr-dev/payload-mailing/tasks'
+
+export default buildConfig({
+  plugins: [
+    // ...mailingPlugin({ ... })
+    workflowsPlugin({ steps: [ScheduleEmailTask] }),
+  ],
+  // ...
+})
+```
+
+The step succeeds even when no email was created, because the task reports
+an error in its output and does not fail (see
+[Output and errors](#output-and-errors)). A workflow must check for it. Give a
+step that should run only after an email was queued a condition such as
+``$not($exists(steps.`welcome-email`.output.errorMessage))``, where
+`welcome-email` is the slug of the email step in your workflow.
 
 ## Input
 

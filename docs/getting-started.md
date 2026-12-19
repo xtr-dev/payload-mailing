@@ -66,8 +66,10 @@ Four settings in this config are often set wrong:
   [Access and security](https://github.com/xtr-dev/payload-mailing/blob/main/docs/access.md).
 - Without `defaultFrom`, the plugin uses the adapter's default sender. An
   email with no sender at all fails with `Email from field is required`.
-- Without `autoRun` or another job runner an email stays `pending`. A
-  serverless host cannot use `autoRun`. See
+- Without `autoRun` or another job runner an email stays `pending`. Payload
+  starts the `autoRun` cron only after an admin or API request, or when your
+  app loads Payload with `cron: true` at startup. A serverless host cannot use
+  `autoRun`. See
   [Recommended production setup](https://github.com/xtr-dev/payload-mailing/blob/main/docs/queue.md#recommended-production-setup).
 - `strictTemplates` is `false` by default, to stay compatible with earlier
   releases. A template with a syntax error is then sent with the broken tags
@@ -130,7 +132,8 @@ export async function POST() {
 **7. Check the result.** Open **Mailing → Emails**. The email is listed as
 `Pending` and changes to `Sent` within a minute. Payload starts the `autoRun`
 cron at the first admin or API request after the server started, so opening
-the admin panel starts it.
+the admin panel starts it. In production, start it when the server starts, as
+in [Start the job runner when the server starts](https://github.com/xtr-dev/payload-mailing/blob/main/docs/queue.md#start-the-job-runner-when-the-server-starts).
 
 The recipient gets the subject `Welcome, Ada`, the
 HTML body `<p>Hello Ada, your account is ready.</p>` and the same sentence as
