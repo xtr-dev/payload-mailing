@@ -193,7 +193,9 @@ The warnings do not stop a save. After a save, the saved template is
 checked again, and a message lists its warnings if it has any. To refuse
 such a save instead, set `templateSchemaWarnings: 'block'`. The save then
 fails with each warning as an error on the **Subject** or **Content** field
-that uses the variable, also for a save through the API. A template
+that uses the variable, also for a save through the API.
+
+A template
 that does not parse is not refused by this check.
 
 The checks use the analysis of LiquidJS, the default engine. With

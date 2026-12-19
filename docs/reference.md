@@ -31,6 +31,7 @@ is sent from the email adapter's default sender.
 | `resolveSendTimeVariables` | `({ email, names, payload, req }) => values` | none | Values for variables that are not stored. See below. |
 | `resolveInternalLink` | `(fields) => string \| null \| undefined` | none | URL for a rich-text link to another document. See below. |
 | `richTextEditor` | Lexical editor config | `lexicalEditor()` with default features | Editor for the template `content` field. |
+| `jobPolling` | `{ initialDelay?, maxAttempts?, maxBackoffDelay?, maxTotalTime? }` | none | Deprecated. Has no effect, and is removed in a later release. |
 | `initOrder` | `'before' \| 'after'` | `'before'` | Whether the plugin initialises before or after your own `onInit`. Keep `'before'` if your `onInit` calls `sendEmail`. |
 
 An invalid `locale`, `currency` or `timeZone` throws when the config is built.
@@ -65,7 +66,9 @@ another type, the attempt counts as a failed send and is retried like one.
 **`resolveInternalLink(fields)`** receives the link's fields. `fields.doc`
 has `relationTo` and `value`. Handle both forms of `value`: the linked
 document, or only its ID. Return an absolute URL, or `null` to send the link
-text without a link. It must be synchronous.
+text without a link.
+
+The function must be synchronous.
 
 ## The `collections` option
 
@@ -241,8 +244,10 @@ Which queue function to call is under
 its TypeScript types (`MailingPluginConfig`, `SendEmailOptions`,
 `BaseEmailDocument`, `BaseEmailTemplateDocument`, `BeforeSendHook`,
 `SendTimeVariablesResolver`, `TemplateSchemas`, `TemplateVariableSchema`,
-`TemplateVariablesOf`) and lower-level helpers such
-as `MailingService` and `processEmailById`. The helpers are undocumented and
+`TemplateVariablesOf`) and lower-level helpers: `MailingService`, `processEmailById`,
+`processJobById`, `ensureEmailJob`, `mailingJobs`,
+`createEmailTemplatesCollection`, `parseAndValidateEmails`,
+`sanitizeDisplayName`, `sanitizeFromName` and `isPerPartValue`. The helpers are undocumented and
 may change in any release.
 
 `@xtr-dev/payload-mailing/client` exports the six admin components:
