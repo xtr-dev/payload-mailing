@@ -53,10 +53,63 @@ export default buildConfig({
 
 The step succeeds even when no email was created, because the task reports
 an error in its output and does not fail (see
-[Output and errors](#output-and-errors)). A workflow must check for it. Give a
-step that should run only after an email was queued a condition such as
-``$not($exists(steps.`welcome-email`.output.errorMessage))``, where
-`welcome-email` is the slug of the email step in your workflow.
+[Output and errors](#output-and-errors)). A step that should run only after
+an email was queued needs two things:
+
+- `dependencies` with the slug of the email step. Without it, the two steps
+  start together, and the email step has no output yet when the condition
+  is evaluated.
+- A `condition` that the output has an `emailId`. Only an email that was
+  created has one.
+
+In this workflow, `log-welcome` runs only when `welcome-email` created an
+email. It needs `CreateDocumentStepTask` in the `steps` option and an example
+`email-log` collection with a text field `emailId`:
+
+```typescript
+steps: [
+  {
+    name: 'Welcome email',
+    slug: 'welcome-email',
+    type: 'schedule-email',
+    input: { to: '{{trigger.doc.email}}', templateSlug: 'welcome' },
+  },
+  {
+    name: 'Log the welcome email',
+    slug: 'log-welcome',
+    type: 'create-document',
+    dependencies: ['welcome-email'], // wait for the email step's output
+    condition: '$exists(steps.`welcome-email`.output.emailId)',
+    input: {
+      collectionSlug: 'email-log',
+      data: { emailId: '{{steps.`welcome-email`.output.emailId}}' },
+    },
+  },
+],
+```
+
+The condition is false, and `log-welcome` is recorded as `skipped`, in each of
+these cases:
+
+| Email step | Its output | `log-welcome` |
+| --- | --- | --- |
+| Queued an email | `emailId`, `status` | Runs |
+| The template does not exist, or `sendEmail` rejected the input otherwise | `errorMessage`, no `emailId` | Skipped |
+| Skipped by its own condition | `reason`, `skipped` | Skipped |
+| Failed, under `errorHandling: 'continue'` | none | Skipped |
+
+A condition that only tests for the absence of `errorMessage` is true in the
+last two rows. Without `dependencies`, it is also true before the email step
+has run. A step that depends on `log-welcome` and has no condition of its own
+runs after `log-welcome` was skipped by its condition, so give it the same
+condition. See
+[Order and failure](https://github.com/xtr-dev/payload-automation/blob/main/docs/steps.md#order-and-failure).
+
+With `processImmediately`, a delivery that failed still has an `emailId` and
+an `errorMessage`, and the condition above is true, because the email exists.
+Its `status` is `pending` while a retry is queued and `failed` when none is
+left. To run a step only after a delivery that succeeded, add
+`` and steps.`welcome-email`.output.status = 'sent' `` to the condition.
 
 ## Input
 
@@ -77,8 +130,8 @@ On success the output has `emailId` and `status`.
 The task never fails. When `sendEmail` rejects the input, for example because
 the template slug does not exist, the job still completes and shows as
 succeeded in the jobs list. Its output then has `errorMessage` and no
-`emailId`. Check for `errorMessage` in the step that follows, or the failure
-goes unnoticed.
+`emailId`. A following step has to check for the `emailId`, or the failure
+goes unnoticed: see [In a payload-automation workflow](#in-a-payload-automation-workflow).
 
 When `processImmediately` is set and the delivery fails, the output has
 `emailId`, `status` (`pending` while a retry is queued) and `errorMessage`.
