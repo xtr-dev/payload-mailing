@@ -11,7 +11,7 @@ tsconfig.tsbuildinfo
 /playwright-report/
 
 # Local environment files. The dev app runs without one: dev/payload.config.ts
-# has defaults for PAYLOAD_SECRET and DATABASE_URI. The .env.example files show
+# has defaults for PAYLOAD_SECRET and DATABASE_URI. dev/.env.example shows
 # what can be overridden.
 .env
 .env.*
